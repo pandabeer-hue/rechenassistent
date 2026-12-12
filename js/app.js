@@ -4,7 +4,14 @@ import { Leinwand } from './leinwand.js';
 const SPEICHER_NAME = 'rechenassistent-dokument';
 const $ = (id) => document.getElementById(id);
 
-const leinwand = new Leinwand($('leinwand'), beiAenderung);
+const leinwand = new Leinwand($('leinwand'), beiAenderung, beiZoom);
+
+// Zoom-Anzeige aktualisieren
+function beiZoom(zoom) {
+  const prozent = Math.round(zoom * 100);
+  $('btn-zoom').textContent = prozent + ' %';
+  $('btn-zoom').setAttribute('aria-label', `Zoom: ${prozent} Prozent. Tippen zum Zurücksetzen`);
+}
 
 // Zuletzt geschriebenes Dokument wiederherstellen (bleibt auch nach dem Schließen)
 try {
@@ -25,6 +32,7 @@ function werkzeugWaehlen(name) {
 
 $('btn-stift').addEventListener('click', () => werkzeugWaehlen('stift'));
 $('btn-radierer').addEventListener('click', () => werkzeugWaehlen('radierer'));
+$('btn-zoom').addEventListener('click', () => leinwand.zoomZuruecksetzen());
 $('btn-rueckgaengig').addEventListener('click', () => leinwand.zurueck());
 $('btn-wiederholen').addEventListener('click', () => leinwand.vor());
 $('btn-leeren').addEventListener('click', () => {

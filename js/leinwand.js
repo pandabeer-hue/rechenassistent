@@ -1,4 +1,4 @@
-// Die Schreibfläche: Apple Pencil schreibt, Finger scrollt.
+// Die Schreibfläche: Apple Pencil schreibt, ein Finger scrollt, zwei Finger zoomen.
 //
 // Alle Striche werden in "Dokument-Einheiten" gespeichert: Die Seite ist
 // immer 1000 Einheiten breit, egal ob das iPad hoch- oder quer gehalten wird.
@@ -10,12 +10,14 @@ const STIFT_BREITE = 2.4;     // Grundbreite des Stifts
 const RADIERER_RADIUS = 14;   // so nah muss der Radierer an einen Strich
 const MIN_HOEHE = 2000;       // Mindesthöhe des Dokuments
 const PLATZ_UNTEN = 1200;     // so viel Platz bleibt unter dem letzten Strich
+const ZOOM_MAX = 5;           // höchstens 5-fach vergrößern
 
 export class Leinwand {
-  constructor(canvas, beiAenderung) {
+  constructor(canvas, beiAenderung, beiZoom) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.beiAenderung = beiAenderung; // wird nach jeder Änderung aufgerufen
+    this.beiZoom = beiZoom;           // wird aufgerufen, wenn sich der Zoom ändert
 
     this.striche = [];      // alle Striche, nach id sortiert
     this.naechsteId = 1;
@@ -23,10 +25,12 @@ export class Leinwand {
     this.wiederholen = [];  // Stapel für "Vor"
     this.werkzeug = 'stift';
 
-    this.scrollY = 0;       // wie weit nach unten gescrollt ist (Dokument-Einheiten)
+    this.zoom = 1;          // 1 = ganze Seitenbreite sichtbar
+    this.scrollX = 0;       // sichtbare linke obere Ecke (Dokument-Einheiten)
+    this.scrollY = 0;
     this.stift = null;      // laufende Eingabe mit dem Stift
-    this.finger = null;     // laufendes Scrollen mit dem Finger
-    this.schwung = 0;       // Geschwindigkeit nach dem Loslassen (Nachgleiten)
+    this.finger = new Map(); // Finger auf dem Bildschirm: id -> {x, y}
+    this.schwung = { x: 0, y: 0 }; // Tempo nach dem Loslassen (Nachgleiten)
 
     this.farbenLesen();
     this.groesseAnpassen();
@@ -36,10 +40,17 @@ export class Leinwand {
     canvas.addEventListener('pointermove', (e) => this.bewegt(e));
     canvas.addEventListener('pointerup', (e) => this.hoch(e));
     canvas.addEventListener('pointercancel', (e) => this.hoch(e));
-    // Scrollen mit Mausrad/Trackpad (zum Testen am Computer)
+
+    // Wichtig fürs iPad: Safari soll Berührungen hier NICHT selbst deuten
+    // (sonst schnappt "Kritzeln"/Markieren kurze Pencil-Striche weg).
+    for (const art of ['touchstart', 'touchmove', 'touchend']) {
+      canvas.addEventListener(art, (e) => e.preventDefault(), { passive: false });
+    }
+    // Mausrad/Trackpad (zum Testen am Computer): scrollen, mit Strg zoomen
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
-      this.scrollenUm(e.deltaY / this.massstab);
+      if (e.ctrlKey) this.zoomenUm(Math.exp(-e.deltaY / 100), e.clientX, e.clientY);
+      else this.scrollenUm(e.deltaX / this.massstab, e.deltaY / this.massstab);
     }, { passive: false });
   }
 
@@ -53,23 +64,30 @@ export class Leinwand {
     };
   }
 
-  // ----- Größe und Umrechnung -----
+  // ----- Größe, Zoom und Umrechnung -----
   groesseAnpassen() {
     const r = this.canvas.getBoundingClientRect();
     this.dpr = window.devicePixelRatio || 1;
     this.canvas.width = Math.round(r.width * this.dpr);
     this.canvas.height = Math.round(r.height * this.dpr);
-    this.massstab = r.width / DOK_BREITE;          // Bildschirm-Pixel pro Einheit
-    this.sichtHoehe = r.height / this.massstab;    // sichtbare Höhe in Einheiten
-    this.scrollenUm(0);
+    this.breitePx = r.width;
+    this.hoehePx = r.height;
+    this.massstabBerechnen();
+    this.scrollenUm(0, 0);
     this.zeichnen();
+  }
+
+  massstabBerechnen() {
+    this.massstab = (this.breitePx / DOK_BREITE) * this.zoom; // Pixel pro Einheit
+    this.sichtBreite = this.breitePx / this.massstab;         // sichtbar, in Einheiten
+    this.sichtHoehe = this.hoehePx / this.massstab;
   }
 
   // Bildschirm-Position -> Dokument-Position
   zuDokument(e) {
     const r = this.canvas.getBoundingClientRect();
     return {
-      x: (e.clientX - r.left) / this.massstab,
+      x: (e.clientX - r.left) / this.massstab + this.scrollX,
       y: (e.clientY - r.top) / this.massstab + this.scrollY,
     };
   }
@@ -80,26 +98,46 @@ export class Leinwand {
     return Math.max(MIN_HOEHE, unten + PLATZ_UNTEN);
   }
 
-  scrollenUm(dy) {
-    const max = Math.max(0, this.dokumentHoehe() - this.sichtHoehe);
-    this.scrollY = Math.min(max, Math.max(0, this.scrollY + dy));
+  scrollenUm(dx, dy) {
+    const maxX = Math.max(0, DOK_BREITE - this.sichtBreite);
+    const maxY = Math.max(0, this.dokumentHoehe() - this.sichtHoehe);
+    this.scrollX = Math.min(maxX, Math.max(0, this.scrollX + dx));
+    this.scrollY = Math.min(maxY, Math.max(0, this.scrollY + dy));
     this.neuZeichnenBald();
+  }
+
+  // Zoomen um "faktor"; der Punkt unter (bildX, bildY) bleibt an seinem Platz
+  zoomenUm(faktor, bildX, bildY) {
+    const r = this.canvas.getBoundingClientRect();
+    const fest = this.zuDokument({ clientX: bildX, clientY: bildY });
+    this.zoom = Math.min(ZOOM_MAX, Math.max(1, this.zoom * faktor));
+    this.massstabBerechnen();
+    this.scrollX = fest.x - (bildX - r.left) / this.massstab;
+    this.scrollY = fest.y - (bildY - r.top) / this.massstab;
+    this.scrollenUm(0, 0);
+    if (this.beiZoom) this.beiZoom(this.zoom);
+  }
+
+  zoomZuruecksetzen() {
+    const r = this.canvas.getBoundingClientRect();
+    this.zoomenUm(1 / this.zoom, r.left, r.top + r.height / 2);
   }
 
   // ----- Eingabe -----
   runter(e) {
     if (e.pointerType === 'touch') {
-      // Finger: nur scrollen, und nur wenn gerade nicht geschrieben wird
-      if (this.stift || this.finger) return;
-      this.schwung = 0;
-      this.finger = { id: e.pointerId, y: e.clientY, zeit: e.timeStamp, tempo: 0 };
+      // Finger: nur scrollen und zoomen, nie während geschrieben wird
+      if (this.stift) return;
+      this.schwung = { x: 0, y: 0 };
+      this.finger.set(e.pointerId, { x: e.clientX, y: e.clientY, zeit: e.timeStamp, vx: 0, vy: 0 });
       return;
     }
     // Stift (oder Maus): schreiben bzw. radieren
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    this.finger = null;   // Handballen-Scrollen sofort beenden
-    this.schwung = 0;
-    this.canvas.setPointerCapture(e.pointerId);
+    if (this.stift) this.abschliessen();  // falls ein Strich nicht sauber beendet wurde
+    this.finger.clear();   // Handballen-Scrollen sofort beenden
+    this.schwung = { x: 0, y: 0 };
+    try { this.canvas.setPointerCapture(e.pointerId); } catch (_) { /* egal */ }
     const p = this.zuDokument(e);
 
     if (this.werkzeug === 'radierer') {
@@ -113,15 +151,8 @@ export class Leinwand {
   }
 
   bewegt(e) {
-    if (this.finger && e.pointerId === this.finger.id) {
-      const dy = this.finger.y - e.clientY;
-      const dt = Math.max(1, e.timeStamp - this.finger.zeit);
-      this.finger.tempo = dy / dt;  // Pixel pro Millisekunde
-      this.finger.y = e.clientY;
-      this.finger.zeit = e.timeStamp;
-      this.scrollenUm(dy / this.massstab);
-      return;
-    }
+    const f = this.finger.get(e.pointerId);
+    if (f) { this.fingerBewegt(e, f); return; }
     if (!this.stift || e.pointerId !== this.stift.id) return;
 
     // Zwischenpunkte nutzen, falls der Browser sie liefert (glattere Linien)
@@ -132,7 +163,7 @@ export class Leinwand {
         const pk = this.stift.strich.punkte;
         // Winzige Bewegungen überspringen
         const dx = p.x - pk[pk.length - 3], dy = p.y - pk[pk.length - 2];
-        if (dx * dx + dy * dy < 0.25) continue;
+        if (dx * dx + dy * dy < 0.25 / (this.zoom * this.zoom)) continue;
         pk.push(p.x, p.y, druck(ev));
         this.punktZeichnen(this.stift.strich, pk.length / 3 - 1);
       } else {
@@ -141,18 +172,45 @@ export class Leinwand {
     }
   }
 
-  hoch(e) {
-    if (this.finger && e.pointerId === this.finger.id) {
-      // Nachgleiten, wenn der Finger schnell war
-      this.schwung = this.finger.tempo * 16 / this.massstab;
-      this.finger = null;
-      this.nachgleiten();
+  fingerBewegt(e, f) {
+    if (this.finger.size >= 2) {
+      // Zwei Finger: zoomen und verschieben
+      const [a, b] = [...this.finger.values()];
+      const vorher = { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, abstand: Math.hypot(a.x - b.x, a.y - b.y) };
+      f.x = e.clientX; f.y = e.clientY;
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      const abstand = Math.hypot(a.x - b.x, a.y - b.y);
+      this.scrollenUm((vorher.mx - mx) / this.massstab, (vorher.my - my) / this.massstab);
+      if (vorher.abstand > 0) this.zoomenUm(abstand / vorher.abstand, mx, my);
       return;
     }
-    if (!this.stift || e.pointerId !== this.stift.id) return;
+    // Ein Finger: verschieben
+    const dx = f.x - e.clientX, dy = f.y - e.clientY;
+    const dt = Math.max(1, e.timeStamp - f.zeit);
+    f.vx = dx / dt; f.vy = dy / dt;  // Pixel pro Millisekunde
+    f.x = e.clientX; f.y = e.clientY; f.zeit = e.timeStamp;
+    this.scrollenUm(dx / this.massstab, dy / this.massstab);
+  }
+
+  hoch(e) {
+    const f = this.finger.get(e.pointerId);
+    if (f) {
+      const warAllein = this.finger.size === 1;
+      this.finger.delete(e.pointerId);
+      // Nachgleiten, wenn ein einzelner Finger schnell war
+      if (warAllein) {
+        this.schwung = { x: f.vx * 16 / this.massstab, y: f.vy * 16 / this.massstab };
+        this.nachgleiten();
+      }
+      return;
+    }
+    if (this.stift && e.pointerId === this.stift.id) this.abschliessen();
+  }
+
+  // Laufenden Strich bzw. Radiervorgang fertig machen
+  abschliessen() {
     const s = this.stift;
     this.stift = null;
-
     if (s.strich) {
       s.strich.box = rahmen(s.strich.punkte);
       this.striche.push(s.strich);
@@ -163,9 +221,10 @@ export class Leinwand {
   }
 
   nachgleiten() {
-    if (Math.abs(this.schwung) < 0.3 || this.finger) return;
-    this.scrollenUm(this.schwung);
-    this.schwung *= 0.94;
+    const v = this.schwung;
+    if ((Math.abs(v.x) < 0.3 && Math.abs(v.y) < 0.3) || this.finger.size) return;
+    this.scrollenUm(v.x, v.y);
+    v.x *= 0.94; v.y *= 0.94;
     requestAnimationFrame(() => this.nachgleiten());
   }
 
@@ -204,7 +263,7 @@ export class Leinwand {
     } else {
       this.striche = this.striche.filter((s) => !aktion.striche.includes(s));
     }
-    this.scrollenUm(0);
+    this.scrollenUm(0, 0);
     this.zeichnen();
     this.beiAenderung();
   }
@@ -241,7 +300,7 @@ export class Leinwand {
   ausDaten(daten) {
     this.striche = daten.map((punkte, i) => ({ id: i + 1, punkte, box: rahmen(punkte) }));
     this.naechsteId = this.striche.length + 1;
-    this.scrollenUm(0);
+    this.scrollenUm(0, 0);
     this.zeichnen();
   }
 
@@ -255,7 +314,7 @@ export class Leinwand {
   // Umrechnung Dokument -> Canvas-Pixel einstellen
   transformSetzen() {
     const f = this.massstab * this.dpr;
-    this.ctx.setTransform(f, 0, 0, f, 0, -this.scrollY * f);
+    this.ctx.setTransform(f, 0, 0, f, -this.scrollX * f, -this.scrollY * f);
   }
 
   zeichnen() {
@@ -267,6 +326,7 @@ export class Leinwand {
 
     // Karopapier, nur im sichtbaren Bereich
     const oben = this.scrollY, unten = this.scrollY + this.sichtHoehe;
+    const links = this.scrollX, rechts = this.scrollX + this.sichtBreite;
     ctx.strokeStyle = this.farbe.karo;
     ctx.lineWidth = 1 / this.massstab;  // immer 1 Bildschirm-Pixel
     ctx.beginPath();
@@ -280,7 +340,8 @@ export class Leinwand {
 
     // Striche, nur die sichtbaren
     for (const s of this.striche) {
-      if (s.box.y2 < oben - 10 || s.box.y1 > unten + 10) continue;
+      if (s.box.y2 < oben - 10 || s.box.y1 > unten + 10 ||
+          s.box.x2 < links - 10 || s.box.x1 > rechts + 10) continue;
       this.strichZeichnen(s);
     }
     if (this.stift && this.stift.strich) this.strichZeichnen(this.stift.strich);
@@ -296,9 +357,18 @@ export class Leinwand {
     if (!transformIstGesetzt) this.transformSetzen();
     const x = pk[i * 3], y = pk[i * 3 + 1], d = pk[i * 3 + 2];
     const vx = i > 0 ? pk[i * 3 - 3] : x, vy = i > 0 ? pk[i * 3 - 2] : y;
+    const breite = STIFT_BREITE * (0.6 + d * 0.8);
+    if (i === 0) {
+      // Erster Punkt als kleiner gefüllter Kreis (sonst fehlen i-Punkte)
+      ctx.fillStyle = this.farbe.tinte;
+      ctx.beginPath();
+      ctx.arc(x, y, breite / 2, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
     ctx.strokeStyle = this.farbe.tinte;
     ctx.lineCap = 'round';
-    ctx.lineWidth = STIFT_BREITE * (0.6 + d * 0.8);
+    ctx.lineWidth = breite;
     ctx.beginPath();
     ctx.moveTo(vx, vy);
     ctx.lineTo(x, y);
