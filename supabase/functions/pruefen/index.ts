@@ -42,18 +42,59 @@ Sie sieht die Felder nacheinander, erst auf Knopfdruck. Verrate in "kurz",
   was falsch ist (z. B. "Beim Ausmultiplizieren der Klammer").
 - hinweis: eine Frage, die zum Fehler hinführt (z. B. "Mit welchen Termen in
   der Klammer muss die 3 multipliziert werden?").
-- uebung: eine kleine, ähnliche Aufgabe mit ANDEREN Zahlen, oder ein Lückentext
-  mit ___ als Lücke, zum selben Prinzip. Nicht die Aufgabe der Studentin.
-- uebung_loesung: die Lösung genau dieser Übung, kurz mit Rechenweg.
+- uebung: eine kleine, ähnliche Aufgabe mit ANDEREN Zahlen, oder ein Lückentext,
+  zum selben Prinzip. Nicht die Aufgabe der Studentin.
+- uebung_loesung: die Lösung genau dieser Übung, Schritt für Schritt.
 - erklaerung: erst hier vollständig erklären, was falsch ist, wie es richtig
   geht und warum. Hier darf das richtige Ergebnis stehen.
+
+uebung, uebung_loesung und erklaerung sind Listen von Bausteinen, damit sie
+anschaulich wie bei simpleclub dargestellt werden. Kurz und übersichtlich,
+lieber eine Formel mehr als ein langer Satz. Bausteine (Feld "art"):
+- "text": ein kurzer Satz in "text".
+- "formel": eine abgesetzte Formel in "formel", optional eine Beschriftung in "text".
+- "schritt": ein nummerierter Rechenschritt: Formel in "formel", kurze
+  Begründung in "text" (z. B. "3 mit jedem Term multiplizieren").
+- "merke": die Regel, die man sich merken soll: "text", optional "formel".
+- "vergleich": NUR in erklaerung: "falsch" = die Stelle, wie sie dasteht,
+  "richtig" = wie sie richtig wäre (beides LaTeX), optional "text".
+Typische erklaerung: vergleich, dann 2–4 schritte, dann merke.
+Typische uebung: ein text und eine formel mit \\luecke für die Lücke.
+Typische uebung_loesung: 2–4 schritte.
+
+Formeln:
+- In "formel", "falsch" und "richtig": reines LaTeX OHNE $-Zeichen.
+- In "text", "kurz" und "hinweis": Formeln nur zwischen $...$
+  (nicht \\( \\) und nicht \\[ \\]).
+- Hebe das Wichtige farbig hervor: \\blau{...} für das, worauf es ankommt
+  (z. B. den Vorfaktor), \\gruen{...} für richtige Ergebnisse, \\rot{...} für
+  das Falsche, \\orange{...} für eine zweite wichtige Stelle. Sparsam einsetzen.
+- \\luecke ist ein Kästchen für eine Lücke in einer Übung.
+- Matrizen mit \\begin{pmatrix} ... \\end{pmatrix}.
+
 Bei "folgefehler": erklären, dass der Schritt an sich richtig gerechnet ist,
 und auf den früheren Fehler verweisen. Übung nur, wenn sinnvoll.
 Bei "unklar": in kurz sagen, was nicht lesbar ist; die anderen Felder leer lassen.
-Bei "richtig" bleiben hinweis, uebung, uebung_loesung und erklaerung leer.
+Bei "richtig" bleiben hinweis, uebung, uebung_loesung und erklaerung leer (leere Listen).
 zusammenfassung: nur neutral, z. B. "Ein Fehler gefunden.", ohne Details.
 
-Schreibe auf Deutsch. Formeln in LaTeX zwischen $...$.`;
+Schreibe auf Deutsch.`;
+
+// Ein Baustein der Erklärung (siehe Anweisung oben)
+const BAUSTEINE = {
+  type: 'ARRAY',
+  items: {
+    type: 'OBJECT',
+    properties: {
+      art: { type: 'STRING', enum: ['text', 'formel', 'schritt', 'merke', 'vergleich'] },
+      text: { type: 'STRING' },
+      formel: { type: 'STRING' },
+      falsch: { type: 'STRING' },
+      richtig: { type: 'STRING' },
+    },
+    required: ['art'],
+  },
+};
 
 // Form der Antwort, damit Gemini immer gleich aufgebautes JSON liefert
 const SCHEMA = {
@@ -70,9 +111,9 @@ const SCHEMA = {
           status: { type: 'STRING', enum: ['richtig', 'fehler', 'folgefehler', 'unklar'] },
           kurz: { type: 'STRING' },
           hinweis: { type: 'STRING' },
-          uebung: { type: 'STRING' },
-          uebung_loesung: { type: 'STRING' },
-          erklaerung: { type: 'STRING' },
+          uebung: BAUSTEINE,
+          uebung_loesung: BAUSTEINE,
+          erklaerung: BAUSTEINE,
         },
         required: ['box_2d', 'status', 'kurz'],
       },

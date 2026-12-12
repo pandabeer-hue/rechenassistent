@@ -1,11 +1,11 @@
 // Startpunkt der App: verbindet die Knöpfe mit der Schreibfläche.
 // ?v=… sorgt dafür, dass Safari nach einem Update die neue Datei lädt
-import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=15';
-import { jsPdfVorladen, pdfErstellen } from './export.js?v=15';
-import { istAngemeldet, anmelden, rechnungPruefen } from './pruefen.js?v=15';
-import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=15';
-import { erklaerungEinrichten } from './erklaerung.js?v=15';
-import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=15'; // AUSPROBIEREN (Doppeltipp)
+import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=16';
+import { jsPdfVorladen, pdfErstellen } from './export.js?v=16';
+import { istAngemeldet, anmelden, rechnungPruefen } from './pruefen.js?v=16';
+import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=16';
+import { erklaerungEinrichten } from './erklaerung.js?v=16';
+import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=16'; // AUSPROBIEREN (Doppeltipp)
 
 const SPEICHER_NAME = 'rechenassistent-dokument';
 const $ = (id) => document.getElementById(id);

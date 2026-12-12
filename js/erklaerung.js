@@ -1,25 +1,121 @@
 // Erklärung in Stufen: Tippen auf einen Kasten öffnet diese Karte.
 // Stufe 1 Denkanstoß → Stufe 2 Übung → Lösung der Übung → Stufe 3 ganze Erklärung.
 // Alles steht schon in der Antwort von Gemini, es kostet also keine weitere Anfrage.
+//
+// Übung, Lösung und Erklärung bestehen aus „Bausteinen“ (art: text, formel,
+// schritt, merke, vergleich), damit sie anschaulich dargestellt werden können.
 
-const KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.mjs';
+const KATEX = 'https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/';
+
+// Farben für Hervorhebungen in Formeln: \rot{…}, \gruen{…}, \blau{…}, \orange{…}
+// und \luecke für eine Lücke zum Ausfüllen
+const MAKROS = {
+  '\\rot': '\\textcolor{##D93030}{#1}',
+  '\\gruen': '\\textcolor{##138A4E}{#1}',
+  '\\blau': '\\textcolor{##1F5BD8}{#1}',
+  '\\orange': '\\textcolor{##E07A12}{#1}',
+  '\\luecke': '\\boxed{\\textcolor{#8A93A3}{\\,?\\,}}',
+};
+
 let katexLaden = null;
+function katexHolen() {
+  katexLaden ??= Promise.all([import(KATEX + 'katex.mjs'), import(KATEX + 'contrib/auto-render.mjs')])
+    .then(([k, a]) => ({ katex: k.default, autoRender: a.default }))
+    .catch((f) => { katexLaden = null; throw f; });
+  return katexLaden;
+}
 
-// Formeln zwischen $…$ schön setzen (KaTeX wird erst beim ersten Mal geladen)
+// Gemini schreibt Formeln nicht immer gleich: hier vereinheitlichen
+function aufraeumen(text) {
+  return String(text || '')
+    .replace(/\\\\(?=[a-zA-Z{}_])/g, '\\')     // doppelte Backslashes vor Befehlen
+    .replace(/\\\[([\s\S]*?)\\\]/g, '$$$$$1$$$$') // \[ … \]  ->  $$ … $$
+    .replace(/\\\(([\s\S]*?)\\\)/g, '$$$1$$');    // \( … \)  ->  $ … $
+}
+
+// Formel-Text ohne $-Zeichen drumherum
+function formelSauber(text) {
+  return aufraeumen(text).trim().replace(/^\$+|\$+$/g, '').trim();
+}
+
+// Alle Formeln in einem Element setzen (sobald KaTeX geladen ist)
 async function formelnSetzen(element) {
   try {
-    katexLaden ??= import(KATEX);
-    const { default: renderMathInElement } = await katexLaden;
-    renderMathInElement(element, {
+    const { katex, autoRender } = await katexHolen();
+    for (const f of element.querySelectorAll('[data-formel]')) {
+      katex.render(f.dataset.formel, f, { displayMode: true, throwOnError: false, macros: { ...MAKROS } });
+    }
+    autoRender(element, {
       delimiters: [
         { left: '$$', right: '$$', display: true },
         { left: '$', right: '$', display: false },
       ],
+      ignoredClasses: ['formel'],
       throwOnError: false,
+      macros: { ...MAKROS },
     });
   } catch {
-    katexLaden = null;   // ohne Internet bleiben die Formeln als Text stehen
+    // ohne Internet bleiben die Formeln als Text stehen
   }
+}
+
+// ----- Bausteine in HTML umwandeln -----
+function el(tag, klasse, text) {
+  const e = document.createElement(tag);
+  if (klasse) e.className = klasse;
+  if (text) e.textContent = aufraeumen(text);   // textContent: kein HTML von außen
+  return e;
+}
+function formelEl(latex) {
+  const f = el('div', 'formel');
+  f.dataset.formel = formelSauber(latex);
+  f.textContent = f.dataset.formel;   // bis KaTeX da ist
+  return f;
+}
+
+// Ältere Antworten (nur Text) in Bausteine umwandeln
+function alsBausteine(wert) {
+  if (Array.isArray(wert)) return wert.filter((b) => b && (b.text || b.formel || b.falsch || b.richtig));
+  if (typeof wert === 'string' && wert.trim()) return [{ art: 'text', text: wert }];
+  return [];
+}
+
+function bausteineBauen(bausteine) {
+  const ganz = document.createDocumentFragment();
+  let nummer = 0;
+  for (const b of bausteine) {
+    if (b.art === 'formel') {
+      ganz.append(formelEl(b.formel || b.text));
+      if (b.formel && b.text) ganz.append(el('p', 'klein mitte', b.text));
+    } else if (b.art === 'schritt') {
+      const s = el('div', 'schritt');
+      s.append(el('span', 'nummer', String(++nummer)));
+      const rechts = el('div', 'schritt-inhalt');
+      if (b.formel) rechts.append(formelEl(b.formel));
+      if (b.text) rechts.append(el('p', 'klein', b.text));
+      s.append(rechts);
+      ganz.append(s);
+    } else if (b.art === 'merke') {
+      const m = el('div', 'merke');
+      m.append(el('strong', '', 'Merke'));
+      if (b.text) m.append(el('p', '', b.text));
+      if (b.formel) m.append(formelEl(b.formel));
+      ganz.append(m);
+    } else if (b.art === 'vergleich') {
+      const v = el('div', 'vergleich');
+      const falsch = el('div', 'falsch');
+      falsch.append(el('span', 'etikett', '✗ So stand es da'), formelEl(b.falsch || ''));
+      const richtig = el('div', 'richtig');
+      richtig.append(el('span', 'etikett', '✓ So ist es richtig'), formelEl(b.richtig || ''));
+      v.append(falsch, richtig);
+      ganz.append(v);
+      if (b.text) ganz.append(el('p', 'klein', b.text));
+    } else {
+      if (b.text) ganz.append(el('p', '', b.text));
+      if (b.formel) ganz.append(formelEl(b.formel));
+    }
+  }
+  return ganz;
 }
 
 const ART = { fehler: 'Fehler', folgefehler: 'Folgefehler', unklar: 'Nicht lesbar' };
@@ -27,11 +123,11 @@ const ART = { fehler: 'Fehler', folgefehler: 'Folgefehler', unklar: 'Nicht lesba
 // Die Stufen, die es für diese Markierung gibt (leere werden übersprungen)
 function stufenVon(m) {
   return [
-    { titel: 'Denkanstoß', text: m.hinweis, knopf: 'Denkanstoß zeigen' },
-    { titel: 'Übung', text: m.uebung, knopf: 'Übung zeigen' },
-    { titel: 'Lösung der Übung', text: m.uebung_loesung, knopf: 'Lösung der Übung zeigen' },
-    { titel: 'Erklärung', text: m.erklaerung, knopf: 'Ganze Erklärung zeigen' },
-  ].filter((s) => s.text && s.text.trim());
+    { titel: 'Denkanstoß', inhalt: alsBausteine(m.hinweis), knopf: 'Denkanstoß zeigen', klasse: 'denkanstoss' },
+    { titel: 'Übung', inhalt: alsBausteine(m.uebung), knopf: 'Übung zeigen', klasse: 'uebung' },
+    { titel: 'Lösung der Übung', inhalt: alsBausteine(m.uebung_loesung), knopf: 'Lösung der Übung zeigen', klasse: 'loesung' },
+    { titel: 'Erklärung', inhalt: alsBausteine(m.erklaerung), knopf: 'Ganze Erklärung zeigen', klasse: 'erklaerung' },
+  ].filter((s) => s.inhalt.length);
 }
 
 export function erklaerungEinrichten() {
@@ -41,18 +137,10 @@ export function erklaerungEinrichten() {
   let stufen = [];
   let gezeigt = 0;
 
-  // Einen Abschnitt (Überschrift + Text) unten anhängen
-  function abschnitt(titel, text, klasse) {
-    const teil = document.createElement('section');
-    teil.className = 'erklaer-teil ' + (klasse || '');
-    if (titel) {
-      const h = document.createElement('h3');
-      h.textContent = titel;
-      teil.append(h);
-    }
-    const p = document.createElement('p');
-    p.textContent = text;   // textContent: kein HTML von außen
-    teil.append(p);
+  // Einen Abschnitt (Überschrift + Bausteine) unten anhängen
+  function abschnitt(titel, bausteine, klasse) {
+    const teil = el('section', 'erklaer-teil ' + (klasse || ''));
+    teil.append(el('h3', '', titel), bausteineBauen(bausteine));
     inhalt.append(teil);
     formelnSetzen(teil);
     return teil;
@@ -67,7 +155,7 @@ export function erklaerungEinrichten() {
   weiter.addEventListener('click', () => {
     const s = stufen[gezeigt++];
     if (!s) return;
-    const teil = abschnitt(s.titel, s.text);
+    const teil = abschnitt(s.titel, s.inhalt, s.klasse);
     knopfAktualisieren();
     teil.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
@@ -78,7 +166,7 @@ export function erklaerungEinrichten() {
     // Karte für eine angetippte Markierung öffnen
     zeigen(m) {
       inhalt.replaceChildren();
-      abschnitt(ART[m.status] || 'Hinweis', m.kurz || '', 'kopf ' + m.status);
+      abschnitt(ART[m.status] || 'Hinweis', alsBausteine(m.kurz), 'kopf ' + m.status);
       stufen = stufenVon(m);
       gezeigt = 0;
       // Der Denkanstoß kommt sofort mit, die anderen Stufen auf Knopfdruck
