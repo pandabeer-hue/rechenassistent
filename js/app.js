@@ -1,11 +1,11 @@
 // Startpunkt der App: verbindet die Knöpfe mit der Schreibfläche.
 // ?v=… sorgt dafür, dass Safari nach einem Update die neue Datei lädt
-import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=18';
-import { jsPdfVorladen, pdfErstellen } from './export.js?v=18';
-import { istAngemeldet, anmelden, rechnungPruefen } from './pruefen.js?v=18';
-import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=18';
-import { erklaerungEinrichten } from './erklaerung.js?v=18';
-import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=18'; // AUSPROBIEREN (Doppeltipp)
+import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=19';
+import { jsPdfVorladen, pdfErstellen } from './export.js?v=19';
+import { istAngemeldet, anmelden, rechnungPruefen } from './pruefen.js?v=19';
+import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=19';
+import { erklaerungEinrichten } from './erklaerung.js?v=19';
+import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=19'; // AUSPROBIEREN (Doppeltipp)
 
 const SPEICHER_NAME = 'rechenassistent-dokument';
 const $ = (id) => document.getElementById(id);
@@ -160,11 +160,19 @@ $('btn-ergebnis-zu').addEventListener('click', () => {
 // Tippen auf einen Kasten öffnet die Erklärung in Stufen
 // Beim Schließen der Karte die Hervorhebung des Kastens wegnehmen
 const erklaerung = erklaerungEinrichten(() => leinwand.markierungAktivieren(null));
-let eigeneLoesung = null;   // Lösung der ganzen Aufgabe aus der letzten Prüfung
+// Lösung der ganzen Aufgabe: erst beim Antippen holen, dann merken
+let letztesBild = null;      // Bild der letzten Prüfung
+let loesungAnfrage = null;   // laufende oder fertige Anfrage
+function loesungHolen() {
+  loesungAnfrage ??= rechnungPruefen(letztesBild, 'loesung')
+    .then((e) => e.loesung || [])
+    .catch((f) => { loesungAnfrage = null; throw f; });   // beim nächsten Tippen neu versuchen
+  return loesungAnfrage;
+}
 leinwand.beiMarkierung = (m) => {
   $('ergebnis-insel').hidden = true;
   leinwand.markierungAktivieren(m);
-  erklaerung.zeigen(m, eigeneLoesung);
+  erklaerung.zeigen(m, loesungHolen);
 };
 // Schreibt man an einer markierten Stelle, verschwindet der Kasten (und seine Karte)
 leinwand.beiMarkierungWeg = (weg) => {
@@ -198,9 +206,10 @@ async function pruefenStarten() {
   const start = performance.now();
   try {
     const e = await rechnungPruefen(bild.base64);
+    letztesBild = bild.base64;
+    loesungAnfrage = null;
     const sekunden = Math.round((performance.now() - start) / 1000);
     leinwand.markierungenSetzen(e.schritte, bild.bereich);
-    eigeneLoesung = e.loesung || null;
     ergebnisZeigen(zusammenfassen(e.schritte || []) + `\n(geprüft in ${sekunden} s)`);
   } catch (fehler) {
     if (fehler.art === 'anmelden') { $('ergebnis-insel').hidden = true; anmeldeDialogZeigen(); }

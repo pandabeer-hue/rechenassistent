@@ -17,6 +17,17 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
+// Regeln für Formeln und Farben (gelten für beide Anweisungen)
+const FORMELN = `Formeln:
+- In "formel", "falsch" und "richtig": reines LaTeX OHNE $-Zeichen.
+- In "text", "kurz" und "hinweis": Formeln nur zwischen $...$
+  (nicht \\( \\) und nicht \\[ \\]).
+- Hebe das Wichtige farbig hervor: \\blau{...} für das, worauf es ankommt
+  (z. B. den Vorfaktor), \\gruen{...} für richtige Ergebnisse, \\rot{...} für
+  das Falsche, \\orange{...} für eine zweite wichtige Stelle. Sparsam einsetzen.
+- \\luecke ist ein Kästchen für eine Lücke in einer Übung.
+- Matrizen mit \\begin{pmatrix} ... \\end{pmatrix}.`;
+
 const ANWEISUNG = `Du bist ein geduldiger Tutor für Studierende der Elektrotechnik
 (Lineare Algebra, Analysis, Physik). Du bekommst ein Bild einer handschriftlichen
 Rechnung auf weißem Papier. Gedruckter Text oder eingefügte Bilder sind die
@@ -65,27 +76,35 @@ Typische erklaerung: vergleich, dann 2–4 schritte, dann merke.
 Typische uebung: ein text und eine formel mit \\luecke für die Lücke.
 Typische uebung_loesung: 2–4 schritte.
 
-Formeln:
-- In "formel", "falsch" und "richtig": reines LaTeX OHNE $-Zeichen.
-- In "text", "kurz" und "hinweis": Formeln nur zwischen $...$
-  (nicht \\( \\) und nicht \\[ \\]).
-- Hebe das Wichtige farbig hervor: \\blau{...} für das, worauf es ankommt
-  (z. B. den Vorfaktor), \\gruen{...} für richtige Ergebnisse, \\rot{...} für
-  das Falsche, \\orange{...} für eine zweite wichtige Stelle. Sparsam einsetzen.
-- \\luecke ist ein Kästchen für eine Lücke in einer Übung.
-- Matrizen mit \\begin{pmatrix} ... \\end{pmatrix}.
-
+${FORMELN}
 Bei "folgefehler": erklären, dass der Schritt an sich richtig gerechnet ist,
 und auf den früheren Fehler verweisen. Übung nur, wenn sinnvoll.
 Bei "unklar": in kurz sagen, was nicht lesbar ist; die anderen Felder leer lassen.
 Bei "richtig" bleiben hinweis, uebung, uebung_loesung und erklaerung leer (leere Listen).
-loesung (für die ganze Aufgabe, nicht pro Schritt): die vollständige, richtige
-Lösung genau der Aufgabe der Studentin, möglichst auf ihrem eigenen Lösungsweg.
-Als Bausteine: nummerierte "schritt"-Bausteine, am Ende das Ergebnis als
-"formel" mit \\gruen{...} hervorgehoben. Die Studentin sieht sie erst ganz
-zum Schluss auf eigenen Wunsch. Ist alles richtig, bleibt loesung leer.
 zusammenfassung: nur neutral, z. B. "Ein Fehler gefunden.", ohne Details.
 
+Schreibe auf Deutsch.`;
+
+// Zweite Art Anfrage: nur die Lösung der eigenen Aufgabe (erst auf Knopfdruck)
+const ANWEISUNG_LOESUNG = `Du bist ein geduldiger Tutor für Studierende der Elektrotechnik
+(Lineare Algebra, Analysis, Physik). Du bekommst ein Bild: Gedruckter Text oder
+eingefügte Bilder sind die Aufgabenstellung, die Handschrift ist der
+Lösungsweg der Studentin.
+
+Schreibe die vollständige, richtige Lösung der (Teil-)Aufgabe, an der die
+Studentin gerade arbeitet, möglichst auf ihrem eigenen Lösungsweg. Bei
+mehreren Teilaufgaben nur die, die sie bearbeitet hat.
+
+Antworte in "loesung" als Liste von Bausteinen (Feld "art"):
+- "schritt": ein nummerierter Rechenschritt: Formel in "formel", kurze
+  Begründung in "text".
+- "text": ein kurzer Satz in "text".
+- "formel": eine abgesetzte Formel in "formel", optional Beschriftung in "text".
+- "merke": eine wichtige Regel: "text", optional "formel".
+Meist nur "schritt"-Bausteine, am Ende das Ergebnis als "formel" mit
+\\gruen{...} hervorgehoben. Übersichtlich, keine langen Sätze.
+
+${FORMELN}
 Schreibe auf Deutsch.`;
 
 // Ein Baustein der Erklärung (siehe Anweisung oben)
@@ -110,7 +129,6 @@ const SCHEMA = {
   properties: {
     aufgabe: { type: 'STRING', description: 'Kurz: worum geht es in der Aufgabe' },
     zusammenfassung: { type: 'STRING', description: 'Neutral, ohne Details zum Fehler' },
-    loesung: BAUSTEINE,
     schritte: {
       type: 'ARRAY',
       items: {
@@ -131,6 +149,13 @@ const SCHEMA = {
   required: ['zusammenfassung', 'schritte'],
 };
 
+// Antwort-Form für die Lösung der eigenen Aufgabe
+const SCHEMA_LOESUNG = {
+  type: 'OBJECT',
+  properties: { loesung: BAUSTEINE },
+  required: ['loesung'],
+};
+
 function antwort(daten: unknown, status = 200) {
   return new Response(JSON.stringify(daten), {
     status,
@@ -138,45 +163,47 @@ function antwort(daten: unknown, status = 200) {
   });
 }
 
-async function geminiFragen(modell: string, bild: string, schluessel: string) {
+// art: 'pruefen' (Kästen und Erklärungen) oder 'loesung' (nur die Lösung der Aufgabe)
+async function geminiFragen(modell: string, bild: string, schluessel: string, art = 'pruefen') {
   const denken = (Deno.env.get('GEMINI_DENKEN') || 'low').trim().toLowerCase();
   let mitDenken = denken !== 'aus';
   // Erst wie von Google empfohlen im Header (nötig für neue „AQ.“-Schlüssel),
   // bei 401 noch einmal klassisch als ?key=
-  let r = await geminiSenden(modell, bild, schluessel, 'header', mitDenken ? denken : '');
-  if (r.status === 401) r = await geminiSenden(modell, bild, schluessel, 'url', mitDenken ? denken : '');
+  let r = await geminiSenden(modell, bild, schluessel, 'header', mitDenken ? denken : '', art);
+  if (r.status === 401) r = await geminiSenden(modell, bild, schluessel, 'url', mitDenken ? denken : '', art);
   // Kennt das Modell die Denk-Einstellung nicht, einfach ohne noch einmal versuchen
   if (r.status === 400 && mitDenken) {
     const text = await r.clone().text();
     if (/think/i.test(text)) {
       mitDenken = false;
-      r = await geminiSenden(modell, bild, schluessel, 'header', '');
-      if (r.status === 401) r = await geminiSenden(modell, bild, schluessel, 'url', '');
+      r = await geminiSenden(modell, bild, schluessel, 'header', '', art);
+      if (r.status === 401) r = await geminiSenden(modell, bild, schluessel, 'url', '', art);
     }
   }
   return r;
 }
 
-function geminiSenden(modell: string, bild: string, schluessel: string, art: 'header' | 'url', denken: string) {
+function geminiSenden(modell: string, bild: string, schluessel: string, weg: 'header' | 'url', denken: string, art: string) {
+  const nurLoesung = art === 'loesung';
   let url = `https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`;
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (art === 'header') headers['x-goog-api-key'] = schluessel;
+  if (weg === 'header') headers['x-goog-api-key'] = schluessel;
   else url += `?key=${encodeURIComponent(schluessel)}`;
   return fetch(url, {
     method: 'POST',
     headers,
     body: JSON.stringify({
-      system_instruction: { parts: [{ text: ANWEISUNG }] },
+      system_instruction: { parts: [{ text: nurLoesung ? ANWEISUNG_LOESUNG : ANWEISUNG }] },
       contents: [{
         role: 'user',
         parts: [
           { inline_data: { mime_type: 'image/jpeg', data: bild } },
-          { text: 'Bitte prüfe diese Rechnung.' },
+          { text: nurLoesung ? 'Bitte schreibe die Lösung dieser Aufgabe.' : 'Bitte prüfe diese Rechnung.' },
         ],
       }],
       generationConfig: {
         responseMimeType: 'application/json',
-        responseSchema: SCHEMA,
+        responseSchema: nurLoesung ? SCHEMA_LOESUNG : SCHEMA,
         temperature: 0.2,
         // Weniger Nachdenken = schnellere Antwort
         ...(denken ? { thinkingConfig: { thinkingLevel: denken } } : {}),
@@ -199,7 +226,7 @@ Deno.serve(async (req) => {
     if (!pruefung.ok) return antwort({ fehler: 'nicht_angemeldet' }, 401);
 
     // 2. Bild aus der Anfrage (JPEG als Base64-Text)
-    const { bild } = await req.json();
+    const { bild, art } = await req.json();
     if (typeof bild !== 'string' || bild.length < 100) {
       return antwort({ fehler: 'Kein Bild erhalten' }, 400);
     }
@@ -217,7 +244,7 @@ Deno.serve(async (req) => {
     let r: Response | null = null;
     let benutzt = '';
     for (const modell of modelle) {
-      r = await geminiFragen(modell, bild, schluessel);
+      r = await geminiFragen(modell, bild, schluessel, art === 'loesung' ? 'loesung' : 'pruefen');
       benutzt = modell;
       if (![429, 500, 503].includes(r.status)) break;
     }

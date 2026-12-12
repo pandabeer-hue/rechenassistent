@@ -121,16 +121,17 @@ function bausteineBauen(bausteine) {
 const ART = { fehler: 'Fehler', folgefehler: 'Folgefehler', unklar: 'Nicht lesbar' };
 
 // Die Stufen, die es für diese Markierung gibt (leere werden übersprungen).
-// loesung = vollständige Lösung der eigenen Aufgabe (ganz zum Schluss)
-function stufenVon(m, loesung) {
+// loesungHolen = Funktion, die die Lösung der eigenen Aufgabe erst bei Bedarf
+// von Gemini holt (ganz zum Schluss, kostet eine Anfrage)
+function stufenVon(m, loesungHolen) {
   const mitLoesung = m.status === 'fehler' || m.status === 'folgefehler';
   return [
     { titel: 'Denkanstoß', inhalt: alsBausteine(m.hinweis), knopf: 'Denkanstoß zeigen', klasse: 'denkanstoss' },
     { titel: 'Übung', inhalt: alsBausteine(m.uebung), knopf: 'Übung zeigen', klasse: 'uebung' },
     { titel: 'Lösung der Übung', inhalt: alsBausteine(m.uebung_loesung), knopf: 'Lösung der Übung zeigen', klasse: 'loesung' },
     { titel: 'Erklärung', inhalt: alsBausteine(m.erklaerung), knopf: 'Ganze Erklärung zeigen', klasse: 'erklaerung' },
-    { titel: 'Lösung deiner Aufgabe', inhalt: mitLoesung ? alsBausteine(loesung) : [], knopf: 'Lösung deiner Aufgabe zeigen', klasse: 'eigene' },
-  ].filter((s) => s.inhalt.length);
+    { titel: 'Lösung deiner Aufgabe', laden: mitLoesung ? loesungHolen : null, knopf: 'Lösung deiner Aufgabe zeigen', klasse: 'eigene' },
+  ].filter((s) => s.laden || s.inhalt?.length);
 }
 
 export function erklaerungEinrichten(beimSchliessen) {
@@ -155,12 +156,35 @@ export function erklaerungEinrichten(beimSchliessen) {
     if (naechste) weiter.textContent = naechste.knopf;
   }
 
-  weiter.addEventListener('click', () => {
-    const s = stufen[gezeigt++];
+  weiter.addEventListener('click', async () => {
+    const s = stufen[gezeigt];
     if (!s) return;
-    const teil = abschnitt(s.titel, s.inhalt, s.klasse);
-    knopfAktualisieren();
-    teil.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (!s.laden) {
+      gezeigt++;
+      const teil = abschnitt(s.titel, s.inhalt, s.klasse);
+      knopfAktualisieren();
+      teil.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+    // Stufe, die erst geholt werden muss (Lösung der eigenen Aufgabe)
+    const fuer = aktuell;
+    weiter.disabled = true;
+    weiter.textContent = 'Gemini rechnet die Lösung …';
+    try {
+      const bausteine = alsBausteine(await s.laden());
+      if (aktuell !== fuer) return;   // Karte inzwischen geschlossen oder gewechselt
+      gezeigt++;
+      const teil = abschnitt(s.titel, bausteine.length ? bausteine : [{ art: 'text', text: 'Gemini hat keine Lösung geschickt.' }], s.klasse);
+      teil.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (f) {
+      if (aktuell === fuer) {
+        const teil = abschnitt('Lösung deiner Aufgabe', [{ art: 'text', text: '⚠️ ' + f.message }], s.klasse);
+        teil.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    } finally {
+      weiter.disabled = false;
+      if (aktuell === fuer) knopfAktualisieren();
+    }
   });
 
   function schliessen() {
@@ -173,11 +197,11 @@ export function erklaerungEinrichten(beimSchliessen) {
 
   return {
     // Karte für eine angetippte Markierung öffnen
-    zeigen(m, loesung) {
+    zeigen(m, loesungHolen) {
       aktuell = m;
       inhalt.replaceChildren();
       abschnitt(ART[m.status] || 'Hinweis', alsBausteine(m.kurz), 'kopf ' + m.status);
-      stufen = stufenVon(m, loesung);
+      stufen = stufenVon(m, loesungHolen);
       gezeigt = 0;
       // Der Denkanstoß kommt sofort mit, die anderen Stufen auf Knopfdruck
       if (stufen[0]?.titel === 'Denkanstoß') weiter.click();
