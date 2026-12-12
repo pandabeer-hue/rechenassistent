@@ -77,11 +77,15 @@ Nach jedem Schritt teste ich auf dem iPad.
 2. Schreibfläche: Apple Pencil, Radierer, Rückgängig, Leeren, PWA-Manifest, Veröffentlichung über GitHub Pages. (erledigt)
 3. Export als PDF, dazu Farben, Bilder einfügen, neue Leiste. (erledigt)
 4. Supabase-Projekt, Anmeldung und Gemini-Schlüssel einrichten (mache ich selbst, du führst mich). (erledigt)
-5. Edge Function und Knopf „Prüfen“: Haken und rote Kästen.
+5. Edge Function und Knopf „Prüfen“: Haken und rote Kästen. (erledigt)
 6. Erklärung in Stufen beim Tippen auf einen Fehler.
 7. Feinschliff (z. B. Genauigkeit der Kästen, Design).
 
 ## Offene Punkte
+
+- Die Edge Function heißt in Supabase „pruefen“, ihre Adresse (Slug) ist aber `super-processor` (steht in js/konfig.js).
+- Gemini-Schlüssel aus AI Studio beginnen mit „AQ.“ und werden im Header `x-goog-api-key` geschickt. Klassische „AIza“-Schlüssel gibt es für Gemini nicht mehr.
+- Bei Überlastung (503) oder aufgebrauchtem Kontingent (429) nimmt die Funktion das Ersatzmodell.
 
 - Genauigkeit der roten Kästen nach den ersten Tests prüfen.
 - Obergrenzen des kostenlosen Gemini-Zugangs: Google nennt sie nur pro Projekt in AI Studio. Laut Berichten (Okt. 2026) etwa 20 Anfragen/Tag bei Flash, ~500/Tag bei Flash-Lite. Modell daher austauschbar halten.
