@@ -43,7 +43,7 @@ Einsatz: Uni, Elektrotechnik, vor allem Lineare Algebra und Physik.
 - Endlose Seite in A4-Breite (1000 Einheiten), Karopapier, weiche Kurven.
 - Werkzeuge: 4 Farben (schwarz, blau, rot, grün), 3 Stärken (1,0 / 1,6 / 2,4), Radierer (ganze Striche), Zurück/Vor, Leeren.
 - Leiste: „schwebende Inseln“ über dem Papier, in schmalen Fenstern seitlich wischbar.
-- Zum Ausprobieren: Doppeltipp mit dem Finger wechselt Stift/Radierer (js/doppeltipp.js, leicht entfernbar).
+- Doppeltipp mit dem Finger wechselt Stift/Radierer (js/doppeltipp.js, bleibt drin).
 - Bilder einfügen über „+“: aus der Zwischenablage oder aus Dateien (Bild oder eine PDF-Seite über pdf.js); verschieben, am Griff vergrößern, löschen. Gespeichert in IndexedDB.
 - Gestrichelte Linien zeigen die A4-Seitenenden. Aufteilen per Regel (js/seiten.js): Schnitt in der Lücke über einer Zeile, nicht durch Schrift oder Bilder.
 - Export als PDF (A4, mit Karomuster und Bildern) über das Teilen-Menü, z. B. zu GoodNotes (jsPDF).
