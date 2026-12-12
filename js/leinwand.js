@@ -4,11 +4,11 @@
 // immer 1000 Einheiten breit, egal ob das iPad hoch- oder quer gehalten wird.
 // Ein Strich ist { id, punkte: [x, y, druck, x, y, druck, ...] }.
 
-import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=7';
+import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=8';
 export { DOK_BREITE };
 export const KARO = 25;              // Kästchengröße des Karopapiers
 // Die drei Stiftstärken (Grundbreite in Dokument-Einheiten)
-export const STIFT_STAERKEN = { fein: 1.6, mittel: 2.4, dick: 3.6 };
+export const STIFT_STAERKEN = { fein: 1.0, mittel: 1.6, dick: 2.4 };
 // Die Stiftfarben (die Farbwerte stehen in css/style.css)
 export const STIFT_FARBEN = ['schwarz', 'blau', 'rot', 'gruen'];
 const RADIERER_RADIUS = 14;   // so nah muss der Radierer an einen Strich
@@ -337,7 +337,7 @@ export class Leinwand {
     this.striche = daten.map((d, i) => {
       // Ältere Speicherstände waren nur eine Liste von Punkten
       const punkte = Array.isArray(d) ? d : d.p;
-      const breite = Array.isArray(d) ? STIFT_STAERKEN.mittel : d.b;
+      const breite = Array.isArray(d) ? 2.4 : d.b;   // ganz alte Speicherstände
       const farbe = (!Array.isArray(d) && d.f) || 'schwarz';
       return { id: i + 1, breite, farbe, punkte, box: rahmen(punkte) };
     });
