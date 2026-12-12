@@ -1,0 +1,106 @@
+/* ===== Design-Variablen: alle Farben, Schriften und Abstände an EINER Stelle ===== */
+:root {
+  --hintergrund: #F5F6F8;
+  --leiste: #FFFFFF;
+  --rand: #E7E9EE;
+  --text: #16181D;
+  --text-gedaempft: #646B78;
+  --akzent: #0B7A5F;
+  --akzent-hell: #E3F2EE;
+
+  /* Diese drei liest js/leinwand.js aus */
+  --papier: #FFFFFF;          /* Farbe der Seite */
+  --tinte: #16181D;           /* Farbe des Stifts */
+  --karo: #E4E8EF;            /* Linien des Karopapiers */
+  --schrift: "Inter", system-ui, -apple-system, sans-serif;
+
+  --abstand: 12px;
+  --radius: 12px;
+  --knopf-groesse: 48px;      /* Touch-Flächen mindestens 44px */
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--hintergrund);
+  color: var(--text);
+  font-family: var(--schrift);
+  /* Kein Wackeln, kein Markieren, kein Lupen-Menü beim langen Drücken */
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+/* ===== Werkzeugleiste ===== */
+.leiste {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--abstand);
+  padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + var(--abstand)) 8px calc(env(safe-area-inset-left) + var(--abstand));
+  background: var(--leiste);
+  border-bottom: 1px solid var(--rand);
+}
+
+.gruppe { display: flex; gap: 6px; }
+
+.knopf {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: var(--knopf-groesse);
+  min-height: var(--knopf-groesse);
+  padding: 0 14px;
+  border: 1px solid var(--rand);
+  border-radius: var(--radius);
+  background: var(--leiste);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.knopf svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.knopf.aktiv {
+  background: var(--akzent-hell);
+  border-color: var(--akzent);
+  color: var(--akzent);
+}
+
+.knopf:disabled { color: var(--text-gedaempft); opacity: 0.45; }
+
+/* ===== Schreibfläche ===== */
+.papier-bereich {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+}
+
+#leinwand {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;  /* Wir steuern Stift und Finger selbst */
+  background: var(--papier);
+}

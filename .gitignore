@@ -1,0 +1,6 @@
+# Lokale Dateien mit Schlüsseln – niemals hochladen
+.env
+.env.*
+*.local
+supabase/.temp/
+.DS_Store

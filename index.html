@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <!-- Kein Zoomen der ganzen Seite: Wir scrollen selbst -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Rechenassistent</title>
+
+  <!-- PWA: App auf dem Home-Bildschirm -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Rechenassistent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#F5F6F8">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Werkzeugleiste oben -->
+  <header class="leiste" role="toolbar" aria-label="Werkzeuge">
+    <div class="gruppe">
+      <button id="btn-stift" class="knopf aktiv" aria-pressed="true" title="Stift">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4z"/></svg>
+        <span>Stift</span>
+      </button>
+      <button id="btn-radierer" class="knopf" aria-pressed="false" title="Radierer">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20h12M5 15l9-9 5 5-8 8H8z"/></svg>
+        <span>Radierer</span>
+      </button>
+    </div>
+
+    <div class="gruppe">
+      <button id="btn-rueckgaengig" class="knopf" title="Rückgängig" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-3"/></svg>
+        <span>Zurück</span>
+      </button>
+      <button id="btn-wiederholen" class="knopf" title="Wiederholen" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5M20 12H9a5 5 0 000 10h3"/></svg>
+        <span>Vor</span>
+      </button>
+      <button id="btn-leeren" class="knopf" title="Seite leeren">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>
+        <span>Leeren</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Die Schreibfläche -->
+  <main class="papier-bereich">
+    <canvas id="leinwand" aria-label="Schreibfläche für den Apple Pencil"></canvas>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
