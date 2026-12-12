@@ -4,7 +4,7 @@
 // immer 1000 Einheiten breit, egal ob das iPad hoch- oder quer gehalten wird.
 // Ein Strich ist { id, punkte: [x, y, druck, x, y, druck, ...] }.
 
-import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=8';
+import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=9';
 export { DOK_BREITE };
 export const KARO = 25;              // Kästchengröße des Karopapiers
 // Die drei Stiftstärken (Grundbreite in Dokument-Einheiten)
@@ -35,6 +35,7 @@ export class Leinwand {
     this.zoom = 1;          // 1 = ganze Seitenbreite sichtbar
     this.scrollX = 0;       // sichtbare linke obere Ecke (Dokument-Einheiten)
     this.scrollY = 0;
+    this.obenFrei = 0;      // Platz über der Seite für die Leiste (Pixel)
     this.stift = null;      // laufende Eingabe mit dem Stift
     this.finger = new Map(); // Finger auf dem Bildschirm: id -> {x, y}
     this.schwung = { x: 0, y: 0 }; // Tempo nach dem Loslassen (Nachgleiten)
@@ -90,6 +91,7 @@ export class Leinwand {
     const css = getComputedStyle(document.documentElement);
     this.farbe = {
       papier: css.getPropertyValue('--papier').trim(),
+      hintergrund: css.getPropertyValue('--hintergrund').trim(),
       karo: css.getPropertyValue('--karo').trim(),
       seitenlinie: css.getPropertyValue('--seitenlinie').trim(),
       tinten: {},
@@ -137,8 +139,19 @@ export class Leinwand {
     const maxX = Math.max(0, DOK_BREITE - this.sichtBreite);
     const maxY = Math.max(0, this.dokumentHoehe() - this.sichtHoehe);
     this.scrollX = Math.min(maxX, Math.max(0, this.scrollX + dx));
-    this.scrollY = Math.min(maxY, Math.max(0, this.scrollY + dy));
+    // Ganz oben darf man etwas über den Seitenanfang hinaus, damit die
+    // schwebende Leiste die erste Zeile nicht verdeckt
+    const minY = -this.obenFrei / this.massstab;
+    this.scrollY = Math.min(Math.max(minY, maxY), Math.max(minY, this.scrollY + dy));
     this.neuZeichnenBald();
+  }
+
+  // Wie viel Platz (in Pixeln) oben für die Leiste frei bleiben soll
+  obenFreiSetzen(px) {
+    const warGanzOben = this.scrollY <= -this.obenFrei / this.massstab + 0.5;
+    this.obenFrei = px;
+    if (warGanzOben) this.scrollY = -px / this.massstab;
+    this.scrollenUm(0, 0);
   }
 
   // Zoomen um "faktor"; der Punkt unter (bildX, bildY) bleibt an seinem Platz
@@ -321,7 +334,7 @@ export class Leinwand {
     if (!this.striche.length) return;
     const alle = this.striche;
     this.striche = [];
-    this.scrollY = 0;
+    this.scrollY = -this.obenFrei / this.massstab;
     this.zeichnen();
     this.aktionMerken({ typ: 'weg', striche: alle });
   }
@@ -363,12 +376,16 @@ export class Leinwand {
   zeichnen() {
     const ctx = this.ctx;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = this.farbe.papier;
+    ctx.fillStyle = this.farbe.hintergrund;
     ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
     this.transformSetzen();
 
+    // Papier (beginnt bei y = 0)
+    ctx.fillStyle = this.farbe.papier;
+    ctx.fillRect(0, 0, DOK_BREITE, this.scrollY + this.sichtHoehe + 10);
+
     // Karopapier, nur im sichtbaren Bereich
-    const oben = this.scrollY, unten = this.scrollY + this.sichtHoehe;
+    const oben = Math.max(0, this.scrollY), unten = this.scrollY + this.sichtHoehe;
     const links = this.scrollX, rechts = this.scrollX + this.sichtBreite;
     ctx.strokeStyle = this.farbe.karo;
     ctx.lineWidth = 1 / this.massstab;  // immer 1 Bildschirm-Pixel

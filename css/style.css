@@ -21,7 +21,9 @@
 
   --abstand: 12px;
   --radius: 12px;
-  --knopf-groesse: 48px;      /* Touch-Flächen mindestens 44px */
+  --insel-radius: 18px;
+  --knopf-groesse: 44px;      /* Touch-Flächen mindestens 44px */
+  --schatten: 0 4px 18px rgba(22, 24, 29, 0.10), 0 1px 3px rgba(22, 24, 29, 0.08);
 }
 
 * { box-sizing: border-box; }
@@ -51,92 +53,6 @@ body {
   width: 100%;
 }
 
-/* ===== Werkzeugleiste ===== */
-.leiste {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--abstand);
-  padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + var(--abstand)) 8px calc(env(safe-area-inset-left) + var(--abstand));
-  background: var(--leiste);
-  border-bottom: 1px solid var(--rand);
-  /* In schmalen Fenstern lässt sich die Leiste seitlich wischen */
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  min-width: 0;
-  max-width: 100%;
-  flex-shrink: 0;
-  touch-action: pan-x;               /* hier nur seitlich wischen */
-  overscroll-behavior-x: contain;    /* am Ende der Leiste nicht die Seite mitziehen */
-}
-.leiste::-webkit-scrollbar { display: none; }
-
-.gruppe { display: flex; gap: 4px; flex-shrink: 0; }
-
-.knopf {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: var(--knopf-groesse);
-  min-height: var(--knopf-groesse);
-  padding: 0 14px;
-  border: 1px solid var(--rand);
-  border-radius: var(--radius);
-  background: var(--leiste);
-  color: var(--text);
-  font: inherit;
-  font-size: 15px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.knopf svg {
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.knopf.aktiv {
-  background: var(--akzent-hell);
-  border-color: var(--akzent);
-  color: var(--akzent);
-}
-
-.knopf:disabled { color: var(--text-gedaempft); opacity: 0.45; }
-
-.version {
-  align-self: center;
-  font-size: 12px;
-  color: var(--text-gedaempft);
-}
-
-/* Stiftfarben und -stärken: runde Punkte */
-.knopf.staerke, .knopf.farbe { padding: 0; justify-content: center; }
-.knopf.staerke i, .knopf.farbe i {
-  border-radius: 50%;
-  background: var(--stift, var(--text));   /* Stärken zeigen die aktuelle Farbe */
-}
-.knopf.staerke i { width: var(--punkt); height: var(--punkt); }
-.knopf.farbe i { width: 20px; height: 20px; }
-.knopf.farbe[data-farbe="schwarz"] i { background: var(--tinte-schwarz); }
-.knopf.farbe[data-farbe="blau"] i { background: var(--tinte-blau); }
-.knopf.farbe[data-farbe="rot"] i { background: var(--tinte-rot); }
-.knopf.farbe[data-farbe="gruen"] i { background: var(--tinte-gruen); }
-
-/* senkrechter Strich zwischen den Knopfgruppen */
-.trenner { width: 1px; margin: 8px 2px; background: var(--rand); }
-
-/* Im Hochformat (schmal): nur Symbole, keine Wörter */
-@media (max-width: 1000px) {
-  .beschriftung { display: none; }
-  .knopf { padding: 0 10px; }
-  .leiste { --abstand: 8px; }
-}
-
 /* ===== Schreibfläche ===== */
 .papier-bereich {
   flex: 1;
@@ -151,5 +67,88 @@ body {
   height: 100%;
   display: block;
   touch-action: none;  /* Wir steuern Stift und Finger selbst */
-  background: var(--papier);
 }
+
+/* ===== Werkzeugleiste: schwebende Inseln ===== */
+.leiste {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--abstand);
+  padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + var(--abstand)) 10px calc(env(safe-area-inset-left) + var(--abstand));
+  /* In schmalen Fenstern lässt sich die Leiste seitlich wischen */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  touch-action: pan-x;               /* hier nur seitlich wischen */
+  overscroll-behavior-x: contain;    /* am Ende der Leiste nicht die Seite mitziehen */
+}
+.leiste::-webkit-scrollbar { display: none; }
+
+.insel {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  padding: 4px;
+  background: var(--leiste);
+  border-radius: var(--insel-radius);
+  box-shadow: var(--schatten);
+}
+.insel.klein { padding: 2px 4px 2px 12px; gap: 4px; }
+
+.knopf {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--knopf-groesse);
+  height: var(--knopf-groesse);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.knopf svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Ausgewählt: zart grüner Hintergrund */
+.knopf.aktiv { background: var(--akzent-hell); color: var(--akzent); }
+/* Export immer leicht hervorgehoben */
+.knopf.hervor { background: var(--akzent-hell); color: var(--akzent); }
+.knopf:disabled { opacity: 0.35; }
+
+.knopf.zoom { min-width: 60px; padding: 0 10px; color: var(--text-gedaempft); }
+.version { font-size: 11px; color: var(--text-gedaempft); }
+
+/* Stiftfarben und -stärken: runde Punkte */
+.knopf.staerke i, .knopf.farbe i {
+  display: block;
+  border-radius: 50%;
+  background: var(--stift, var(--text));   /* Stärken zeigen die aktuelle Farbe */
+}
+.knopf.staerke i { width: var(--punkt); height: var(--punkt); }
+.knopf.farbe i { width: 18px; height: 18px; }
+.knopf.farbe[data-farbe="schwarz"] i { background: var(--tinte-schwarz); }
+.knopf.farbe[data-farbe="blau"] i { background: var(--tinte-blau); }
+.knopf.farbe[data-farbe="rot"] i { background: var(--tinte-rot); }
+.knopf.farbe[data-farbe="gruen"] i { background: var(--tinte-gruen); }
+
+/* feiner senkrechter Strich zwischen den Knopfgruppen */
+.trenner { width: 1px; height: 24px; margin: 0 4px; background: var(--rand); flex-shrink: 0; }

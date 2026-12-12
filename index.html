@@ -19,56 +19,52 @@
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <!-- Werkzeugleiste oben -->
-  <header id="leiste" class="leiste" role="toolbar" aria-label="Werkzeuge">
-    <div class="gruppe">
-      <!-- Vier Stiftfarben -->
-      <button class="knopf farbe aktiv" data-farbe="schwarz" aria-pressed="true" aria-label="Stift schwarz" title="Schwarz"><i></i></button>
-      <button class="knopf farbe" data-farbe="blau" aria-pressed="false" aria-label="Stift blau" title="Blau"><i></i></button>
-      <button class="knopf farbe" data-farbe="rot" aria-pressed="false" aria-label="Stift rot" title="Rot"><i></i></button>
-      <button class="knopf farbe" data-farbe="gruen" aria-pressed="false" aria-label="Stift grün" title="Grün"><i></i></button>
-      <span class="trenner" aria-hidden="true"></span>
-      <!-- Drei Stiftstärken -->
-      <button class="knopf staerke" data-staerke="fein" aria-pressed="false" aria-label="Stiftstärke fein" title="Fein"><i style="--punkt: 5px"></i></button>
-      <button class="knopf staerke aktiv" data-staerke="mittel" aria-pressed="true" aria-label="Stiftstärke mittel" title="Mittel"><i style="--punkt: 8px"></i></button>
-      <button class="knopf staerke" data-staerke="dick" aria-pressed="false" aria-label="Stiftstärke dick" title="Dick"><i style="--punkt: 12px"></i></button>
-      <span class="trenner" aria-hidden="true"></span>
-      <button id="btn-radierer" class="knopf" aria-pressed="false" aria-label="Radierer" title="Radierer">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20h12M5 15l9-9 5 5-8 8H8z"/></svg>
-        <span class="beschriftung">Radierer</span>
-      </button>
-    </div>
-
-    <div class="gruppe">
-      <span class="version" aria-hidden="true">v8</span>
-      <button id="btn-zoom" class="knopf" title="Zoom zurücksetzen" aria-label="Zoom: 100 Prozent. Tippen zum Zurücksetzen">100 %</button>
-    </div>
-
-    <div class="gruppe">
-      <button id="btn-rueckgaengig" class="knopf" aria-label="Zurück" title="Rückgängig" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-3"/></svg>
-        <span class="beschriftung">Zurück</span>
-      </button>
-      <button id="btn-wiederholen" class="knopf" aria-label="Vor" title="Wiederholen" disabled>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5M20 12H9a5 5 0 000 10h3"/></svg>
-        <span class="beschriftung">Vor</span>
-      </button>
-      <button id="btn-leeren" class="knopf" aria-label="Seite leeren" title="Seite leeren">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>
-        <span class="beschriftung">Leeren</span>
-      </button>
-      <button id="btn-export" class="knopf" aria-label="Als PDF exportieren" title="Als PDF exportieren">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 12v8h14v-8"/></svg>
-        <span class="beschriftung">PDF</span>
-      </button>
-    </div>
-  </header>
-
-  <!-- Die Schreibfläche -->
   <main class="papier-bereich">
+    <!-- Die Schreibfläche -->
     <canvas id="leinwand" aria-label="Schreibfläche für den Apple Pencil"></canvas>
+
+    <!-- Werkzeugleiste: schwebende Inseln über dem Papier -->
+    <header id="leiste" class="leiste" role="toolbar" aria-label="Werkzeuge">
+      <div class="insel">
+        <!-- Vier Stiftfarben -->
+        <button class="knopf farbe aktiv" data-farbe="schwarz" aria-pressed="true" aria-label="Stift schwarz"><i></i></button>
+        <button class="knopf farbe" data-farbe="blau" aria-pressed="false" aria-label="Stift blau"><i></i></button>
+        <button class="knopf farbe" data-farbe="rot" aria-pressed="false" aria-label="Stift rot"><i></i></button>
+        <button class="knopf farbe" data-farbe="gruen" aria-pressed="false" aria-label="Stift grün"><i></i></button>
+        <span class="trenner" aria-hidden="true"></span>
+        <!-- Drei Stiftstärken -->
+        <button class="knopf staerke" data-staerke="fein" aria-pressed="false" aria-label="Stiftstärke fein"><i style="--punkt: 4px"></i></button>
+        <button class="knopf staerke aktiv" data-staerke="mittel" aria-pressed="true" aria-label="Stiftstärke mittel"><i style="--punkt: 7px"></i></button>
+        <button class="knopf staerke" data-staerke="dick" aria-pressed="false" aria-label="Stiftstärke dick"><i style="--punkt: 10px"></i></button>
+        <span class="trenner" aria-hidden="true"></span>
+        <button id="btn-radierer" class="knopf" aria-pressed="false" aria-label="Radierer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21h10"/><path d="M5.5 15.5l8.8-8.8a2 2 0 012.8 0l2.2 2.2a2 2 0 010 2.8L13 18H8z"/><path d="M10 11l5 5"/></svg>
+        </button>
+      </div>
+
+      <div class="insel klein">
+        <span class="version" aria-hidden="true">v9</span>
+        <button id="btn-zoom" class="knopf zoom" aria-label="Zoom: 100 Prozent. Tippen zum Zurücksetzen">100 %</button>
+      </div>
+
+      <div class="insel">
+        <button id="btn-rueckgaengig" class="knopf" aria-label="Zurück" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/></svg>
+        </button>
+        <button id="btn-wiederholen" class="knopf" aria-label="Vor" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/></svg>
+        </button>
+        <button id="btn-leeren" class="knopf" aria-label="Seite leeren">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12"/><path d="M9 7V4h6v3"/></svg>
+        </button>
+        <span class="trenner" aria-hidden="true"></span>
+        <button id="btn-export" class="knopf hervor" aria-label="Als PDF exportieren">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></svg>
+        </button>
+      </div>
+    </header>
   </main>
 
-  <script type="module" src="js/app.js?v=8"></script>
+  <script type="module" src="js/app.js?v=9"></script>
 </body>
 </html>

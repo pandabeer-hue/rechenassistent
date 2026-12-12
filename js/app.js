@@ -1,7 +1,7 @@
 // Startpunkt der App: verbindet die Knöpfe mit der Schreibfläche.
 // ?v=… sorgt dafür, dass Safari nach einem Update die neue Datei lädt
-import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=8';
-import { jsPdfVorladen, pdfErstellen } from './export.js?v=8';
+import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=9';
+import { jsPdfVorladen, pdfErstellen } from './export.js?v=9';
 
 const SPEICHER_NAME = 'rechenassistent-dokument';
 const $ = (id) => document.getElementById(id);
@@ -14,6 +14,9 @@ function beiZoom(zoom) {
   $('btn-zoom').textContent = prozent + ' %';
   $('btn-zoom').setAttribute('aria-label', `Zoom: ${prozent} Prozent. Tippen zum Zurücksetzen`);
 }
+
+// Oben Platz für die schwebende Leiste lassen
+new ResizeObserver(() => leinwand.obenFreiSetzen($('leiste').offsetHeight)).observe($('leiste'));
 
 // Zuletzt geschriebenes Dokument wiederherstellen (bleibt auch nach dem Schließen)
 try {
