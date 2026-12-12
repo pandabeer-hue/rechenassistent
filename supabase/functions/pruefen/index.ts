@@ -7,6 +7,9 @@
 // Optional als Secret: GEMINI_MODELL (Standard: gemini-flash-latest)
 // und GEMINI_MODELL_ERSATZ (Standard: gemini-flash-lite-latest), wird genutzt,
 // wenn das Tageskontingent des ersten Modells aufgebraucht ist.
+// GEMINI_DENKEN: wie lange Gemini vor der Antwort nachdenkt:
+// minimal, low (Standard, schneller), medium, high (gründlich, langsam)
+// oder aus (Gemini entscheidet selbst, wie vor dieser Einstellung).
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -136,14 +139,25 @@ function antwort(daten: unknown, status = 200) {
 }
 
 async function geminiFragen(modell: string, bild: string, schluessel: string) {
+  const denken = (Deno.env.get('GEMINI_DENKEN') || 'low').trim().toLowerCase();
+  let mitDenken = denken !== 'aus';
   // Erst wie von Google empfohlen im Header (nötig für neue „AQ.“-Schlüssel),
   // bei 401 noch einmal klassisch als ?key=
-  const r = await geminiSenden(modell, bild, schluessel, 'header');
-  if (r.status !== 401) return r;
-  return geminiSenden(modell, bild, schluessel, 'url');
+  let r = await geminiSenden(modell, bild, schluessel, 'header', mitDenken ? denken : '');
+  if (r.status === 401) r = await geminiSenden(modell, bild, schluessel, 'url', mitDenken ? denken : '');
+  // Kennt das Modell die Denk-Einstellung nicht, einfach ohne noch einmal versuchen
+  if (r.status === 400 && mitDenken) {
+    const text = await r.clone().text();
+    if (/think/i.test(text)) {
+      mitDenken = false;
+      r = await geminiSenden(modell, bild, schluessel, 'header', '');
+      if (r.status === 401) r = await geminiSenden(modell, bild, schluessel, 'url', '');
+    }
+  }
+  return r;
 }
 
-function geminiSenden(modell: string, bild: string, schluessel: string, art: 'header' | 'url') {
+function geminiSenden(modell: string, bild: string, schluessel: string, art: 'header' | 'url', denken: string) {
   let url = `https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`;
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (art === 'header') headers['x-goog-api-key'] = schluessel;
@@ -164,6 +178,8 @@ function geminiSenden(modell: string, bild: string, schluessel: string, art: 'he
         responseMimeType: 'application/json',
         responseSchema: SCHEMA,
         temperature: 0.2,
+        // Weniger Nachdenken = schnellere Antwort
+        ...(denken ? { thinkingConfig: { thinkingLevel: denken } } : {}),
       },
     }),
   });

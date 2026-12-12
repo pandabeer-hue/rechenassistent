@@ -1,5 +1,5 @@
 // Anmeldung bei Supabase und Anfrage an die Edge Function "pruefen".
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, PRUEF_FUNKTION } from './konfig.js?v=17';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, PRUEF_FUNKTION } from './konfig.js?v=18';
 
 const SITZUNG = 'rechenassistent-sitzung';
 

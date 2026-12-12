@@ -1,11 +1,11 @@
 // Startpunkt der App: verbindet die Knöpfe mit der Schreibfläche.
 // ?v=… sorgt dafür, dass Safari nach einem Update die neue Datei lädt
-import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=17';
-import { jsPdfVorladen, pdfErstellen } from './export.js?v=17';
-import { istAngemeldet, anmelden, rechnungPruefen } from './pruefen.js?v=17';
-import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=17';
-import { erklaerungEinrichten } from './erklaerung.js?v=17';
-import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=17'; // AUSPROBIEREN (Doppeltipp)
+import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=18';
+import { jsPdfVorladen, pdfErstellen } from './export.js?v=18';
+import { istAngemeldet, anmelden, rechnungPruefen } from './pruefen.js?v=18';
+import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=18';
+import { erklaerungEinrichten } from './erklaerung.js?v=18';
+import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=18'; // AUSPROBIEREN (Doppeltipp)
 
 const SPEICHER_NAME = 'rechenassistent-dokument';
 const $ = (id) => document.getElementById(id);
@@ -195,11 +195,13 @@ async function pruefenStarten() {
   leinwand.markierungenLoeschen();
   erklaerung.verstecken();
   ergebnisZeigen('Gemini prüft deine Rechnung …');
+  const start = performance.now();
   try {
     const e = await rechnungPruefen(bild.base64);
+    const sekunden = Math.round((performance.now() - start) / 1000);
     leinwand.markierungenSetzen(e.schritte, bild.bereich);
     eigeneLoesung = e.loesung || null;
-    ergebnisZeigen(zusammenfassen(e.schritte || []));
+    ergebnisZeigen(zusammenfassen(e.schritte || []) + `\n(geprüft in ${sekunden} s)`);
   } catch (fehler) {
     if (fehler.art === 'anmelden') { $('ergebnis-insel').hidden = true; anmeldeDialogZeigen(); }
     else ergebnisZeigen('⚠️ ' + fehler.message);
