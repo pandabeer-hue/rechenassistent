@@ -163,28 +163,49 @@ function antwort(daten: unknown, status = 200) {
   });
 }
 
-// art: 'pruefen' (Kästen und Erklärungen) oder 'loesung' (nur die Lösung der Aufgabe)
-async function geminiFragen(modell: string, bild: string, schluessel: string, art = 'pruefen') {
+// Zusatz-Infos zur Anfrage
+type Optionen = {
+  art: string;              // 'pruefen' (Kästen und Erklärungen) oder 'loesung' (nur die Lösung)
+  kontext: string | null;   // zweites Bild: Aufgabenstellung
+  nurNeu: boolean;          // nur der Teil unter der grauen Linie ist neu
+};
+
+// Hinweis an Gemini, wenn nur die neuen Zeilen geprüft werden sollen
+const NUR_NEU = `Wichtig: Nur was UNTER der grauen gestrichelten Linie steht, ist neu.
+Prüfe und markiere nur diese Zeilen. Was darüber steht, ist schon geprüft und dient
+nur als Zusammenhang (gib dafür keine Kästen aus). Baut eine neue Zeile auf einem
+Fehler darüber auf, ist sie ein "folgefehler".`;
+const ZWEITES_BILD = `Das zweite Bild zeigt nur die Aufgabenstellung als Zusammenhang.
+Dafür keine Kästen: box_2d bezieht sich immer auf das ERSTE Bild.`;
+
+async function geminiFragen(modell: string, bild: string, schluessel: string, o: Optionen) {
   const denken = (Deno.env.get('GEMINI_DENKEN') || 'high').trim().toLowerCase();
   let mitDenken = denken !== 'aus';
   // Erst wie von Google empfohlen im Header (nötig für neue „AQ.“-Schlüssel),
   // bei 401 noch einmal klassisch als ?key=
-  let r = await geminiSenden(modell, bild, schluessel, 'header', mitDenken ? denken : '', art);
-  if (r.status === 401) r = await geminiSenden(modell, bild, schluessel, 'url', mitDenken ? denken : '', art);
+  let r = await geminiSenden(modell, bild, schluessel, 'header', mitDenken ? denken : '', o);
+  if (r.status === 401) r = await geminiSenden(modell, bild, schluessel, 'url', mitDenken ? denken : '', o);
   // Kennt das Modell die Denk-Einstellung nicht, einfach ohne noch einmal versuchen
   if (r.status === 400 && mitDenken) {
     const text = await r.clone().text();
     if (/think/i.test(text)) {
       mitDenken = false;
-      r = await geminiSenden(modell, bild, schluessel, 'header', '', art);
-      if (r.status === 401) r = await geminiSenden(modell, bild, schluessel, 'url', '', art);
+      r = await geminiSenden(modell, bild, schluessel, 'header', '', o);
+      if (r.status === 401) r = await geminiSenden(modell, bild, schluessel, 'url', '', o);
     }
   }
   return r;
 }
 
-function geminiSenden(modell: string, bild: string, schluessel: string, weg: 'header' | 'url', denken: string, art: string) {
-  const nurLoesung = art === 'loesung';
+function geminiSenden(modell: string, bild: string, schluessel: string, weg: 'header' | 'url', denken: string, o: Optionen) {
+  const nurLoesung = o.art === 'loesung';
+  // Erstes Bild: die Rechnung; zweites Bild (optional): die Aufgabenstellung
+  const teile: unknown[] = [{ inline_data: { mime_type: 'image/jpeg', data: bild } }];
+  if (o.kontext) teile.push({ inline_data: { mime_type: 'image/jpeg', data: o.kontext } });
+  let auftrag = nurLoesung ? 'Bitte schreibe die Lösung dieser Aufgabe.' : 'Bitte prüfe diese Rechnung.';
+  if (!nurLoesung && o.nurNeu) auftrag += '\n\n' + NUR_NEU;
+  if (o.kontext) auftrag += '\n\n' + ZWEITES_BILD;
+  teile.push({ text: auftrag });
   let url = `https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`;
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (weg === 'header') headers['x-goog-api-key'] = schluessel;
@@ -196,10 +217,7 @@ function geminiSenden(modell: string, bild: string, schluessel: string, weg: 'he
       system_instruction: { parts: [{ text: nurLoesung ? ANWEISUNG_LOESUNG : ANWEISUNG }] },
       contents: [{
         role: 'user',
-        parts: [
-          { inline_data: { mime_type: 'image/jpeg', data: bild } },
-          { text: nurLoesung ? 'Bitte schreibe die Lösung dieser Aufgabe.' : 'Bitte prüfe diese Rechnung.' },
-        ],
+        parts: teile,
       }],
       generationConfig: {
         responseMimeType: 'application/json',
@@ -226,7 +244,12 @@ Deno.serve(async (req) => {
     if (!pruefung.ok) return antwort({ fehler: 'nicht_angemeldet' }, 401);
 
     // 2. Bild aus der Anfrage (JPEG als Base64-Text)
-    const { bild, art } = await req.json();
+    const { bild, art, kontext, nurNeu } = await req.json();
+    const optionen: Optionen = {
+      art: art === 'loesung' ? 'loesung' : 'pruefen',
+      kontext: typeof kontext === 'string' && kontext ? kontext : null,
+      nurNeu: nurNeu === true,
+    };
     if (typeof bild !== 'string' || bild.length < 100) {
       return antwort({ fehler: 'Kein Bild erhalten' }, 400);
     }
@@ -244,7 +267,7 @@ Deno.serve(async (req) => {
     let r: Response | null = null;
     let benutzt = '';
     for (const modell of modelle) {
-      r = await geminiFragen(modell, bild, schluessel, art === 'loesung' ? 'loesung' : 'pruefen');
+      r = await geminiFragen(modell, bild, schluessel, optionen);
       benutzt = modell;
       if (![429, 500, 503].includes(r.status)) break;
     }

@@ -5,7 +5,7 @@
 // Ein Strich ist { id, punkte: [x, y, druck, x, y, druck, ...] }.
 // Ein Bild ist { id, x, y, b (Breite), h (Höhe), daten (Bilddatei als Text), img }.
 
-import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=19';
+import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=20';
 export { DOK_BREITE };
 export const KARO = 25;              // Kästchengröße des Karopapiers
 // Die drei Stiftstärken (Grundbreite in Dokument-Einheiten)
@@ -18,6 +18,7 @@ const PLATZ_UNTEN = 1200;     // so viel Platz bleibt unter dem letzten Strich
 const ZOOM_MAX = 5;           // höchstens 5-fach vergrößern
 const GRIFF = 22;             // Pixel: Größe des Griffs zum Ändern der Bildgröße
 const MIN_BILD = 40;          // so schmal darf ein Bild höchstens werden
+const KONTEXT_HOEHE = 200;    // so viel schon Geprüftes über den neuen Zeilen mitschicken
 
 export class Leinwand {
   constructor(canvas, beiAenderung, beiZoom) {
@@ -34,6 +35,7 @@ export class Leinwand {
     this.markierungen = []; // Ergebnis der Prüfung: Haken und Kästen
     this.beiMarkierung = null; // wird aufgerufen, wenn eine Markierung angetippt wird
     this.aktiveMarkierung = null;    // die gerade angetippte Markierung (hervorgehoben)
+    this.geprueft = new Set();       // Striche, die Gemini schon geprüft hat
     this.beiMarkierungWeg = null;    // wird aufgerufen, wenn Markierungen verschwinden
     this.naechsteId = 1;
     this.rueckgaengig = []; // Stapel für "Zurück"
@@ -510,12 +512,41 @@ export class Leinwand {
 
   // ----- Prüfen -----
   // Bild der Rechnung für Gemini: weißer Hintergrund, ohne Karos, nur der beschriebene Bereich
-  bildFuerPruefung() {
+  // Bild für Gemini. nurNeu: nur die neuen Striche (plus etwas darüber als
+  // Zusammenhang); die Aufgabenstellung kommt dann als zweites Bild mit.
+  // Ergebnis: { base64, bereich, grenze, kontext, striche } oder { nichtsNeu: true } oder null
+  bildFuerPruefung(nurNeu = false) {
     const alles = [...this.striche, ...this.bilder];
     if (!alles.length) return null;
-    const y1 = Math.max(0, Math.min(...alles.map((x) => x.box.y1)) - 20);
-    const y2 = Math.max(...alles.map((x) => x.box.y2)) + 20;
-    // 1200 Pixel breit; sehr lange Seiten werden verkleinert (höchstens 4000 hoch)
+    let y1 = Math.max(0, Math.min(...alles.map((x) => x.box.y1)) - 20);
+    let y2 = Math.max(...alles.map((x) => x.box.y2)) + 20;
+    let grenze = null;   // ab hier ist es neu (Dokument-Koordinate)
+    let kontext = null;  // zweites Bild: die Aufgabenstellung
+
+    const neu = this.striche.filter((s) => !this.geprueft.has(s));
+    // Nur Neues, wenn noch geprüfte Striche auf der Seite sind
+    const alteDa = this.striche.some((s) => this.geprueft.has(s));
+    if (nurNeu && alteDa) {
+      if (!neu.length) return { nichtsNeu: true };
+      const ny1 = Math.min(...neu.map((s) => s.box.y1));
+      const ny2 = Math.max(...neu.map((s) => s.box.y2));
+      grenze = ny1 - 10;
+      y1 = Math.max(y1, ny1 - KONTEXT_HOEHE);
+      y2 = ny2 + 20;
+      // Eingefügte Bilder (Aufgabe), die nicht ganz im Ausschnitt liegen, extra mitschicken
+      const aussen = this.bilder.filter((b) => b.box.y1 < y1 || b.box.y2 > y2);
+      if (aussen.length) kontext = this.ausschnittBild(aussen, [], null);
+    }
+    const base64 = this.ausschnittBild(this.bilder, this.striche, { y1, y2, grenze });
+    return { base64, bereich: { y1, y2 }, grenze, kontext, striche: [...this.striche] };
+  }
+
+  // Bilder und Striche in ein JPEG zeichnen (weiß, ohne Karos), 1200 Pixel breit.
+  // b = { y1, y2, grenze } oder null (dann so hoch wie die Bilder)
+  ausschnittBild(bilder, striche, b) {
+    const y1 = b ? b.y1 : Math.min(...bilder.map((x) => x.box.y1)) - 10;
+    const y2 = b ? b.y2 : Math.max(...bilder.map((x) => x.box.y2)) + 10;
+    // sehr lange Ausschnitte werden verkleinert (höchstens 4000 hoch)
     const f = Math.min(1.2, 4000 / (y2 - y1));
     const c = document.createElement('canvas');
     c.width = Math.round(DOK_BREITE * f);
@@ -524,20 +555,40 @@ export class Leinwand {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.setTransform(f, 0, 0, f, 0, -y1 * f);
-    for (const b of this.bilder) ctx.drawImage(b.img, b.x, b.y, b.b, b.h);
+    for (const x of bilder) ctx.drawImage(x.img, x.x, x.y, x.b, x.h);
     // Striche mit derselben Zeichen-Methode wie auf dem Bildschirm
     const bildschirm = this.ctx;
     this.ctx = ctx;
-    for (const s of this.striche) this.strichZeichnen(s);
+    for (const s of striche) this.strichZeichnen(s);
     this.ctx = bildschirm;
-    const base64 = c.toDataURL('image/jpeg', 0.85).split(',')[1];
-    return { base64, bereich: { y1, y2 } };
+    // Graue gestrichelte Linie: darüber ist schon geprüft
+    if (b && b.grenze !== null && b.grenze > y1 + 10) {
+      ctx.strokeStyle = '#9AA3B2';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath();
+      ctx.moveTo(0, b.grenze);
+      ctx.lineTo(DOK_BREITE, b.grenze);
+      ctx.stroke();
+    }
+    return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+  }
+
+  // Nach erfolgreicher Prüfung: diese Striche gelten als geprüft
+  alsGeprueftMerken(striche) {
+    for (const s of striche) this.geprueft.add(s);
+  }
+
+  // Alles wieder als ungeprüft ansehen (z. B. „Ganze Seite prüfen“)
+  geprueftVergessen() {
+    this.geprueft.clear();
   }
 
   // Ergebnis von Gemini auf die Seite legen. box_2d = [ymin, xmin, ymax, xmax] von 0 bis 1000
-  markierungenSetzen(schritte, bereich) {
+  // anhaengen: alte Markierungen behalten; grenze: nur Markierungen darunter übernehmen
+  markierungenSetzen(schritte, bereich, anhaengen = false, grenze = null) {
     const hoehe = bereich.y2 - bereich.y1;
-    this.markierungen = (schritte || [])
+    const neue = (schritte || [])
       .filter((s) => Array.isArray(s.box_2d) && s.box_2d.length === 4)
       .map((s) => {
         const [ymin, xmin, ymax, xmax] = s.box_2d;
@@ -546,8 +597,11 @@ export class Leinwand {
           x1: (xmin / 1000) * DOK_BREITE, x2: (xmax / 1000) * DOK_BREITE,
           y1: bereich.y1 + (ymin / 1000) * hoehe, y2: bereich.y1 + (ymax / 1000) * hoehe,
         };
-      });
+      })
+      .filter((m) => grenze === null || (m.y1 + m.y2) / 2 > grenze);
+    this.markierungen = anhaengen ? [...this.markierungen, ...neue] : neue;
     this.zeichnen();
+    return neue;
   }
 
   markierungenLoeschen() {

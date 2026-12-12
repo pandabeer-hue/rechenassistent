@@ -1,11 +1,11 @@
 // Startpunkt der App: verbindet die Knöpfe mit der Schreibfläche.
 // ?v=… sorgt dafür, dass Safari nach einem Update die neue Datei lädt
-import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=19';
-import { jsPdfVorladen, pdfErstellen } from './export.js?v=19';
-import { istAngemeldet, anmelden, rechnungPruefen } from './pruefen.js?v=19';
-import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=19';
-import { erklaerungEinrichten } from './erklaerung.js?v=19';
-import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=19'; // AUSPROBIEREN (Doppeltipp)
+import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=20';
+import { jsPdfVorladen, pdfErstellen } from './export.js?v=20';
+import { istAngemeldet, anmelden, rechnungPruefen } from './pruefen.js?v=20';
+import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=20';
+import { erklaerungEinrichten } from './erklaerung.js?v=20';
+import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=20'; // AUSPROBIEREN (Doppeltipp)
 
 const SPEICHER_NAME = 'rechenassistent-dokument';
 const $ = (id) => document.getElementById(id);
@@ -161,10 +161,10 @@ $('btn-ergebnis-zu').addEventListener('click', () => {
 // Beim Schließen der Karte die Hervorhebung des Kastens wegnehmen
 const erklaerung = erklaerungEinrichten(() => leinwand.markierungAktivieren(null));
 // Lösung der ganzen Aufgabe: erst beim Antippen holen, dann merken
-let letztesBild = null;      // Bild der letzten Prüfung
 let loesungAnfrage = null;   // laufende oder fertige Anfrage
 function loesungHolen() {
-  loesungAnfrage ??= rechnungPruefen(letztesBild, 'loesung')
+  // Für die Lösung braucht Gemini die ganze Seite, nicht nur das Neue
+  loesungAnfrage ??= rechnungPruefen(leinwand.bildFuerPruefung(false).base64, 'loesung')
     .then((e) => e.loesung || [])
     .catch((f) => { loesungAnfrage = null; throw f; });   // beim nächsten Tippen neu versuchen
   return loesungAnfrage;
@@ -192,25 +192,31 @@ function zusammenfassen(schritte) {
   return `${teile.join(', ')} gefunden.\nTippe mit dem Finger auf einen Kasten.`;
 }
 
-async function pruefenStarten() {
+// ganz = true: ganze Seite prüfen; sonst nur, was seit der letzten Prüfung neu ist
+async function pruefenStarten(ganz = false) {
   if (!istAngemeldet()) { anmeldeDialogZeigen(); return; }
-  const bild = leinwand.bildFuerPruefung();
+  const bild = leinwand.bildFuerPruefung(!ganz);
   if (!bild) { ergebnisZeigen('Die Seite ist noch leer. Schreib zuerst eine Rechnung.'); return; }
+  if (bild.nichtsNeu) {
+    ergebnisZeigen('Seit der letzten Prüfung ist nichts Neues dazugekommen.\nAlles noch einmal prüfen: + → „Ganze Seite prüfen“.');
+    return;
+  }
+  const nurNeu = bild.grenze !== null;
 
   const knopf = $('btn-pruefen');
   knopf.disabled = true;
   knopf.classList.add('laeuft');
-  leinwand.markierungenLoeschen();
+  if (!nurNeu) { leinwand.markierungenLoeschen(); leinwand.geprueftVergessen(); }
   erklaerung.verstecken();
-  ergebnisZeigen('Gemini prüft deine Rechnung …');
+  ergebnisZeigen(nurNeu ? 'Gemini prüft die neuen Zeilen …' : 'Gemini prüft deine Rechnung …');
   const start = performance.now();
   try {
-    const e = await rechnungPruefen(bild.base64);
-    letztesBild = bild.base64;
+    const e = await rechnungPruefen(bild.base64, 'pruefen', bild.kontext, nurNeu);
     loesungAnfrage = null;
     const sekunden = Math.round((performance.now() - start) / 1000);
-    leinwand.markierungenSetzen(e.schritte, bild.bereich);
-    ergebnisZeigen(zusammenfassen(e.schritte || []) + `\n(geprüft in ${sekunden} s)`);
+    const neue = leinwand.markierungenSetzen(e.schritte, bild.bereich, nurNeu, bild.grenze);
+    leinwand.alsGeprueftMerken(bild.striche);
+    ergebnisZeigen(zusammenfassen(neue) + `\n(${nurNeu ? 'nur Neues ' : ''}geprüft in ${sekunden} s)`);
   } catch (fehler) {
     if (fehler.art === 'anmelden') { $('ergebnis-insel').hidden = true; anmeldeDialogZeigen(); }
     else ergebnisZeigen('⚠️ ' + fehler.message);
@@ -219,7 +225,8 @@ async function pruefenStarten() {
     knopf.classList.remove('laeuft');
   }
 }
-$('btn-pruefen').addEventListener('click', pruefenStarten);
+$('btn-pruefen').addEventListener('click', () => pruefenStarten(false));
+$('btn-ganz-pruefen').addEventListener('click', () => { menueZeigen(false); pruefenStarten(true); });
 
 // ----- Anmeldung -----
 function anmeldeDialogZeigen() {
