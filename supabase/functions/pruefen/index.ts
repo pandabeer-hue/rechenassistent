@@ -78,9 +78,11 @@ function antwort(daten: unknown, status = 200) {
 }
 
 async function geminiFragen(modell: string, bild: string, schluessel: string) {
-  return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`, {
+  // Schlüssel klassisch als ?key= übergeben (funktioniert mit allen Schlüssel-Arten)
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent?key=${encodeURIComponent(schluessel)}`;
+  return fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': schluessel },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       system_instruction: { parts: [{ text: ANWEISUNG }] },
       contents: [{
@@ -118,7 +120,8 @@ Deno.serve(async (req) => {
       return antwort({ fehler: 'Kein Bild erhalten' }, 400);
     }
 
-    const schluessel = Deno.env.get('GEMINI_API_KEY');
+    // Leerzeichen, Zeilenumbrüche und Anführungszeichen entfernen (passiert leicht beim Einfügen)
+    const schluessel = (Deno.env.get('GEMINI_API_KEY') || '').trim().replace(/^["']+|["']+$/g, '').trim();
     if (!schluessel) return antwort({ fehler: 'GEMINI_API_KEY fehlt in den Secrets' }, 500);
 
     // 3. Gemini fragen; bei aufgebrauchtem Kontingent das Ersatzmodell nehmen
@@ -135,6 +138,16 @@ Deno.serve(async (req) => {
     }
     if (!r) return antwort({ fehler: 'Keine Antwort' }, 502);
     if (r.status === 429) return antwort({ fehler: 'kontingent' }, 429);
+    if (r.status === 400 || r.status === 401 || r.status === 403) {
+      const text = await r.text();
+      if (/API key|API_KEY|UNAUTHENTICATED|PERMISSION_DENIED/i.test(text)) {
+        return antwort({
+          fehler: `Google akzeptiert den Gemini-Schlüssel nicht (Länge ${schluessel.length}, beginnt mit „${schluessel.slice(0, 4)}…“). ` +
+            'Bitte in Supabase unter Edge Functions → Secrets den Wert von GEMINI_API_KEY neu eintragen.',
+        }, 502);
+      }
+      return antwort({ fehler: `Gemini (${r.status}): ${text.slice(0, 300)}` }, 502);
+    }
     if (!r.ok) return antwort({ fehler: `Gemini (${r.status}): ${(await r.text()).slice(0, 500)}` }, 502);
 
     // 4. Antworttext herausholen (Denk-Teile überspringen) und zurückgeben
