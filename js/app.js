@@ -1,7 +1,8 @@
 // Startpunkt der App: verbindet die Knöpfe mit der Schreibfläche.
 // ?v=… sorgt dafür, dass Safari nach einem Update die neue Datei lädt
-import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=9';
-import { jsPdfVorladen, pdfErstellen } from './export.js?v=9';
+import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=10';
+import { jsPdfVorladen, pdfErstellen } from './export.js?v=10';
+import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=10'; // AUSPROBIEREN (Doppeltipp)
 
 const SPEICHER_NAME = 'rechenassistent-dokument';
 const $ = (id) => document.getElementById(id);
@@ -65,6 +66,9 @@ for (const k of document.querySelectorAll('.staerke')) {
 }
 
 $('btn-radierer').addEventListener('click', () => werkzeugWaehlen('radierer'));
+
+// AUSPROBIEREN (Doppeltipp): zweimal mit dem Finger tippen = Stift <-> Radierer
+doppeltippEinrichten($('leinwand'), () => { const neu = leinwand.werkzeug === 'stift' ? 'radierer' : 'stift'; werkzeugWaehlen(neu); hinweisZeigen(neu === 'stift' ? 'Stift' : 'Radierer'); });
 $('btn-zoom').addEventListener('click', () => leinwand.zoomZuruecksetzen());
 $('btn-rueckgaengig').addEventListener('click', () => leinwand.zurueck());
 $('btn-wiederholen').addEventListener('click', () => leinwand.vor());
