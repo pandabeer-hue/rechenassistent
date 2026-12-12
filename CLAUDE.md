@@ -38,14 +38,21 @@ Einsatz: Uni, Elektrotechnik, vor allem Lineare Algebra und Physik.
 
 ### Schreibfläche
 
-- Ein Dokument (keine Dateiverwaltung). Schreiben mit dem Apple Pencil, Finger nur zum Scrollen.
-- Werkzeuge: Stift, Radierer, Rückgängig, Seite leeren.
-- Export als PDF oder Bild über das Teilen-Menü des iPads (z. B. in die Dateien-App).
+- Ein Dokument (keine Dateiverwaltung). Schreiben mit dem Apple Pencil, ein Finger scrollt, zwei Finger zoomen (bis 500 %).
+- Eingabe über Touch-Events (touchType 'stylus'), weil Safari Pointer-Events beim Pencil unzuverlässig meldet.
+- Endlose Seite in A4-Breite (1000 Einheiten), Karopapier, weiche Kurven.
+- Werkzeuge: 4 Farben (schwarz, blau, rot, grün), 3 Stärken (1,0 / 1,6 / 2,4), Radierer (ganze Striche), Zurück/Vor, Leeren.
+- Leiste: „schwebende Inseln“ über dem Papier, in schmalen Fenstern seitlich wischbar.
+- Zum Ausprobieren: Doppeltipp mit dem Finger wechselt Stift/Radierer (js/doppeltipp.js, leicht entfernbar).
+- Bilder einfügen über „+“: aus der Zwischenablage oder aus Dateien (Bild oder eine PDF-Seite über pdf.js); verschieben, am Griff vergrößern, löschen. Gespeichert in IndexedDB.
+- Gestrichelte Linien zeigen die A4-Seitenenden. Aufteilen per Regel (js/seiten.js): Schnitt in der Lücke über einer Zeile, nicht durch Schrift oder Bilder.
+- Export als PDF (A4, mit Karomuster und Bildern) über das Teilen-Menü, z. B. zu GoodNotes (jsPDF).
+- Versionsnummer (?v=… und „vN“ in der Leiste) bei jedem Update erhöhen, damit Safari neu lädt.
 
 ### Prüfen
 
 - Nur auf Knopfdruck („Prüfen“), nicht automatisch.
-- Die Seite wird als Bild an Gemini geschickt.
+- Die Seite wird als Bild an Gemini geschickt, mit eingefügten Bildern (Aufgabenstellung) als Kontext.
 - Ergebnis direkt auf der Seite:
   - grüner Haken an richtigen Zeilen bzw. Schritten
   - roter Kasten um die fehlerhafte Stelle (z. B. ein falsches Vorzeichen)
@@ -66,9 +73,9 @@ Einsatz: Uni, Elektrotechnik, vor allem Lineare Algebra und Physik.
 
 Nach jedem Schritt teste ich auf dem iPad.
 
-1. Repository anlegen und Plan festhalten.
-2. Schreibfläche: Apple Pencil, Radierer, Rückgängig, Leeren, PWA-Manifest, Veröffentlichung über GitHub Pages.
-3. Export als PDF bzw. Bild.
+1. Repository anlegen und Plan festhalten. (erledigt)
+2. Schreibfläche: Apple Pencil, Radierer, Rückgängig, Leeren, PWA-Manifest, Veröffentlichung über GitHub Pages. (erledigt)
+3. Export als PDF, dazu Farben, Bilder einfügen, neue Leiste. (erledigt)
 4. Supabase-Projekt, Anmeldung und Gemini-Schlüssel einrichten (mache ich selbst, du führst mich).
 5. Edge Function und Knopf „Prüfen“: Haken und rote Kästen.
 6. Erklärung in Stufen beim Tippen auf einen Fehler.
@@ -77,5 +84,6 @@ Nach jedem Schritt teste ich auf dem iPad.
 ## Offene Punkte
 
 - Genauigkeit der roten Kästen nach den ersten Tests prüfen.
-- Aktuelle Obergrenzen des kostenlosen Gemini-Zugangs prüfen, wenn wir bei Schritt 4 sind.
+- Obergrenzen des kostenlosen Gemini-Zugangs: Google nennt sie nur pro Projekt in AI Studio. Laut Berichten (Okt. 2026) etwa 20 Anfragen/Tag bei Flash, ~500/Tag bei Flash-Lite. Modell daher austauschbar halten.
+- Veröffentlichung: GitHub Pages aus dem Zweig claude/bold-ritchie-jw7ppr.
 - Supabase Free pausiert Projekte nach etwa einer Woche ohne Nutzung; dann im Dashboard wieder starten.
