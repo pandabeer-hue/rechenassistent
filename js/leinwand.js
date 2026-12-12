@@ -5,7 +5,7 @@
 // Ein Strich ist { id, punkte: [x, y, druck, x, y, druck, ...] }.
 // Ein Bild ist { id, x, y, b (Breite), h (Höhe), daten (Bilddatei als Text), img }.
 
-import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=12';
+import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=13';
 export { DOK_BREITE };
 export const KARO = 25;              // Kästchengröße des Karopapiers
 // Die drei Stiftstärken (Grundbreite in Dokument-Einheiten)
@@ -31,6 +31,8 @@ export class Leinwand {
     this.auswahl = null;    // gerade ausgewähltes Bild
     this.ziehen = null;     // Bild wird gerade verschoben oder vergrößert
     this.beiAuswahl = null; // wird aufgerufen, wenn ein Bild (ab)gewählt wird
+    this.markierungen = []; // Ergebnis der Prüfung: Haken und Kästen
+    this.beiMarkierung = null; // wird aufgerufen, wenn eine Markierung angetippt wird
     this.naechsteId = 1;
     this.rueckgaengig = []; // Stapel für "Zurück"
     this.wiederholen = [];  // Stapel für "Vor"
@@ -102,6 +104,10 @@ export class Leinwand {
       karo: css.getPropertyValue('--karo').trim(),
       seitenlinie: css.getPropertyValue('--seitenlinie').trim(),
       akzent: css.getPropertyValue('--akzent').trim(),
+      richtig: css.getPropertyValue('--pruef-richtig').trim(),
+      fehler: css.getPropertyValue('--pruef-fehler').trim(),
+      folgefehler: css.getPropertyValue('--pruef-folgefehler').trim(),
+      unklar: css.getPropertyValue('--pruef-unklar').trim(),
       tinten: {},
     };
     for (const f of STIFT_FARBEN) {
@@ -274,6 +280,11 @@ export class Leinwand {
       const weg = Math.hypot(e.clientX - f.startX, e.clientY - f.startY);
       if (warAllein && weg < 10 && e.zeit - f.startZeit < 300) {
         const p = this.zuDokument(e);
+        // Zuerst Markierungen der Prüfung (z. B. roter Kasten), dann Bilder
+        const rand = 8 / this.massstab;
+        const m = this.markierungen.find((k) => k.status !== 'richtig' &&
+          p.x > k.x1 - rand && p.x < k.x2 + rand && p.y > k.y1 - rand && p.y < k.y2 + rand);
+        if (m && this.beiMarkierung) { this.beiMarkierung(m); return; }
         const bild = [...this.bilder].reverse().find((b) => this.bildTreffer(b, p));
         if (bild) { this.auswaehlen(bild); return; }
       }
@@ -493,6 +504,85 @@ export class Leinwand {
     this.zeichnen();
   }
 
+  // ----- Prüfen -----
+  // Bild der Rechnung für Gemini: weißer Hintergrund, ohne Karos, nur der beschriebene Bereich
+  bildFuerPruefung() {
+    const alles = [...this.striche, ...this.bilder];
+    if (!alles.length) return null;
+    const y1 = Math.max(0, Math.min(...alles.map((x) => x.box.y1)) - 20);
+    const y2 = Math.max(...alles.map((x) => x.box.y2)) + 20;
+    // 1200 Pixel breit; sehr lange Seiten werden verkleinert (höchstens 4000 hoch)
+    const f = Math.min(1.2, 4000 / (y2 - y1));
+    const c = document.createElement('canvas');
+    c.width = Math.round(DOK_BREITE * f);
+    c.height = Math.round((y2 - y1) * f);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.setTransform(f, 0, 0, f, 0, -y1 * f);
+    for (const b of this.bilder) ctx.drawImage(b.img, b.x, b.y, b.b, b.h);
+    // Striche mit derselben Zeichen-Methode wie auf dem Bildschirm
+    const bildschirm = this.ctx;
+    this.ctx = ctx;
+    for (const s of this.striche) this.strichZeichnen(s);
+    this.ctx = bildschirm;
+    const base64 = c.toDataURL('image/jpeg', 0.85).split(',')[1];
+    return { base64, bereich: { y1, y2 } };
+  }
+
+  // Ergebnis von Gemini auf die Seite legen. box_2d = [ymin, xmin, ymax, xmax] von 0 bis 1000
+  markierungenSetzen(schritte, bereich) {
+    const hoehe = bereich.y2 - bereich.y1;
+    this.markierungen = (schritte || [])
+      .filter((s) => Array.isArray(s.box_2d) && s.box_2d.length === 4)
+      .map((s) => {
+        const [ymin, xmin, ymax, xmax] = s.box_2d;
+        return {
+          ...s,
+          x1: (xmin / 1000) * DOK_BREITE, x2: (xmax / 1000) * DOK_BREITE,
+          y1: bereich.y1 + (ymin / 1000) * hoehe, y2: bereich.y1 + (ymax / 1000) * hoehe,
+        };
+      });
+    this.zeichnen();
+  }
+
+  markierungenLoeschen() {
+    this.markierungen = [];
+    this.zeichnen();
+  }
+
+  markierungenZeichnen() {
+    const ctx = this.ctx, px = 1 / this.massstab;  // 1 Bildschirm-Pixel
+    for (const m of this.markierungen) {
+      const farbe = this.farbe[m.status] || this.farbe.unklar;
+      ctx.strokeStyle = farbe;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (m.status === 'richtig') {
+        // Grüner Haken rechts neben der Zeile
+        const g = 14 * px, x = Math.min(m.x2 + 10 * px, DOK_BREITE - 2 * g), y = (m.y1 + m.y2) / 2;
+        ctx.lineWidth = 3 * px;
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + g * 0.4, y + g * 0.45);
+        ctx.lineTo(x + g, y - g * 0.55);
+        ctx.stroke();
+      } else {
+        // Kasten um die Stelle; Folgefehler und Unklares gestrichelt
+        const r = 4 * px;
+        ctx.lineWidth = 2.5 * px;
+        ctx.setLineDash(m.status === 'fehler' ? [] : [6 * px, 4 * px]);
+        ctx.fillStyle = farbe + '14';  // ganz zarte Füllung
+        ctx.beginPath();
+        ctx.roundRect(m.x1 - r, m.y1 - r, m.x2 - m.x1 + 2 * r, m.y2 - m.y1 + 2 * r, 6 * px);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+  }
+
   // ----- Zeichnen -----
   neuZeichnenBald() {
     if (this.geplant) return;
@@ -556,6 +646,9 @@ export class Leinwand {
       this.strichZeichnen(s);
     }
     if (this.stift && this.stift.strich) this.strichZeichnen(this.stift.strich);
+
+    // Ergebnis der Prüfung
+    if (this.markierungen.length) this.markierungenZeichnen();
 
     // Ausgewähltes Bild: Rahmen und runder Griff unten rechts
     const a = this.auswahl;

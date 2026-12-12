@@ -1,0 +1,149 @@
+// Supabase Edge Function "pruefen"
+//
+// Bekommt ein Bild der handschriftlichen Rechnung, fragt Gemini, ob sie stimmt,
+// und gibt das Ergebnis als JSON zurück. Der Gemini-Schlüssel liegt nur hier
+// (als Secret GEMINI_API_KEY), nie in der App.
+//
+// Optional als Secret: GEMINI_MODELL (Standard: gemini-flash-latest)
+// und GEMINI_MODELL_ERSATZ (Standard: gemini-flash-lite-latest), wird genutzt,
+// wenn das Tageskontingent des ersten Modells aufgebraucht ist.
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+const ANWEISUNG = `Du bist ein geduldiger Tutor für Studierende der Elektrotechnik
+(Lineare Algebra, Analysis, Physik). Du bekommst ein Bild einer handschriftlichen
+Rechnung auf weißem Papier. Gedruckter Text oder eingefügte Bilder sind die
+Aufgabenstellung. Die Handschrift ist der Lösungsweg der Studentin.
+
+Deine Aufgabe:
+1. Erkenne die Aufgabe und den Rechenweg.
+2. Prüfe jeden Rechenschritt einzeln (meist eine Zeile = ein Schritt).
+3. Gib für jeden Schritt einen Kasten box_2d = [ymin, xmin, ymax, xmax] an,
+   Werte von 0 bis 1000 relativ zur Bildgröße.
+   - Bei "richtig": Kasten um die ganze Zeile.
+   - Bei "fehler": Kasten möglichst eng um die fehlerhafte Stelle
+     (z. B. nur das falsche Vorzeichen oder den falschen Term), nicht die ganze Zeile.
+4. status:
+   - "richtig": der Schritt ist korrekt.
+   - "fehler": hier entsteht ein neuer Fehler.
+   - "folgefehler": der Schritt ist nur wegen eines früheren Fehlers falsch,
+     wurde aber in sich richtig weitergerechnet.
+   - "unklar": nicht lesbar oder nicht eindeutig.
+   Die Aufgabenstellung selbst bekommt keinen Kasten.
+
+Pädagogik (sehr wichtig): Verrate in "kurz" und "hinweis" NIEMALS die richtige
+Lösung oder das richtige Ergebnis. Die Studentin soll selbst nachdenken.
+- kurz: ein knapper Satz, WAS nicht stimmt, ohne die Korrektur (z. B. "Vorzeichen beim Ausmultiplizieren prüfen").
+- hinweis: eine Frage, die zum Fehler hinführt.
+- uebung: ein kleines Beispiel mit anderen Zahlen oder ein Lückentext zum selben Prinzip.
+- erklaerung: erst hier vollständig erklären, wie es richtig geht und warum.
+Bei "richtig" dürfen hinweis, uebung und erklaerung leer sein.
+
+Schreibe auf Deutsch. Formeln in LaTeX zwischen $...$.`;
+
+// Form der Antwort, damit Gemini immer gleich aufgebautes JSON liefert
+const SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    aufgabe: { type: 'STRING', description: 'Kurz: worum geht es in der Aufgabe' },
+    zusammenfassung: { type: 'STRING', description: 'Ein bis zwei Sätze zum Gesamteindruck, ohne Lösung' },
+    schritte: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          box_2d: { type: 'ARRAY', items: { type: 'INTEGER' } },
+          status: { type: 'STRING', enum: ['richtig', 'fehler', 'folgefehler', 'unklar'] },
+          kurz: { type: 'STRING' },
+          hinweis: { type: 'STRING' },
+          uebung: { type: 'STRING' },
+          erklaerung: { type: 'STRING' },
+        },
+        required: ['box_2d', 'status', 'kurz'],
+      },
+    },
+  },
+  required: ['zusammenfassung', 'schritte'],
+};
+
+function antwort(daten: unknown, status = 200) {
+  return new Response(JSON.stringify(daten), {
+    status,
+    headers: { ...CORS, 'Content-Type': 'application/json' },
+  });
+}
+
+async function geminiFragen(modell: string, bild: string, schluessel: string) {
+  return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': schluessel },
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: ANWEISUNG }] },
+      contents: [{
+        role: 'user',
+        parts: [
+          { inline_data: { mime_type: 'image/jpeg', data: bild } },
+          { text: 'Bitte prüfe diese Rechnung.' },
+        ],
+      }],
+      generationConfig: {
+        responseMimeType: 'application/json',
+        responseSchema: SCHEMA,
+        temperature: 0.2,
+      },
+    }),
+  });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return antwort({ fehler: 'Nur POST' }, 405);
+
+  try {
+    // 1. Ist jemand angemeldet? (Supabase prüft das Anmelde-Token)
+    const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+    const apikey = req.headers.get('apikey') || '';
+    const pruefung = await fetch(`${Deno.env.get('SUPABASE_URL')}/auth/v1/user`, {
+      headers: { Authorization: `Bearer ${token}`, apikey },
+    });
+    if (!pruefung.ok) return antwort({ fehler: 'nicht_angemeldet' }, 401);
+
+    // 2. Bild aus der Anfrage (JPEG als Base64-Text)
+    const { bild } = await req.json();
+    if (typeof bild !== 'string' || bild.length < 100) {
+      return antwort({ fehler: 'Kein Bild erhalten' }, 400);
+    }
+
+    const schluessel = Deno.env.get('GEMINI_API_KEY');
+    if (!schluessel) return antwort({ fehler: 'GEMINI_API_KEY fehlt in den Secrets' }, 500);
+
+    // 3. Gemini fragen; bei aufgebrauchtem Kontingent das Ersatzmodell nehmen
+    const modelle = [
+      Deno.env.get('GEMINI_MODELL') || 'gemini-flash-latest',
+      Deno.env.get('GEMINI_MODELL_ERSATZ') || 'gemini-flash-lite-latest',
+    ];
+    let r: Response | null = null;
+    let benutzt = '';
+    for (const modell of modelle) {
+      r = await geminiFragen(modell, bild, schluessel);
+      benutzt = modell;
+      if (r.status !== 429) break;
+    }
+    if (!r) return antwort({ fehler: 'Keine Antwort' }, 502);
+    if (r.status === 429) return antwort({ fehler: 'kontingent' }, 429);
+    if (!r.ok) return antwort({ fehler: `Gemini (${r.status}): ${(await r.text()).slice(0, 500)}` }, 502);
+
+    // 4. Antworttext herausholen (Denk-Teile überspringen) und zurückgeben
+    const daten = await r.json();
+    const teile = daten?.candidates?.[0]?.content?.parts || [];
+    const text = teile.filter((t: { thought?: boolean }) => !t.thought).map((t: { text?: string }) => t.text || '').join('');
+    const ergebnis = JSON.parse(text);
+    return antwort({ ...ergebnis, modell: benutzt });
+  } catch (fehler) {
+    return antwort({ fehler: String(fehler) }, 500);
+  }
+});

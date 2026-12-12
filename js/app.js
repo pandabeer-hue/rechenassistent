@@ -1,9 +1,10 @@
 // Startpunkt der App: verbindet die Knöpfe mit der Schreibfläche.
 // ?v=… sorgt dafür, dass Safari nach einem Update die neue Datei lädt
-import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=12';
-import { jsPdfVorladen, pdfErstellen } from './export.js?v=12';
-import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=12';
-import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=12'; // AUSPROBIEREN (Doppeltipp)
+import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=13';
+import { jsPdfVorladen, pdfErstellen } from './export.js?v=13';
+import { istAngemeldet, anmelden, rechnungPruefen } from './pruefen.js?v=13';
+import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=13';
+import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=13'; // AUSPROBIEREN (Doppeltipp)
 
 const SPEICHER_NAME = 'rechenassistent-dokument';
 const $ = (id) => document.getElementById(id);
@@ -84,6 +85,8 @@ $('btn-wiederholen').addEventListener('click', () => leinwand.vor());
 $('btn-leeren').addEventListener('click', () => {
   if (confirm('Ganze Seite leeren? (Mit „Zurück“ lässt es sich rückgängig machen.)')) {
     leinwand.leeren();
+    leinwand.markierungenLoeschen();
+    $('ergebnis-insel').hidden = true;
   }
 });
 
@@ -140,6 +143,72 @@ document.addEventListener('paste', (e) => {
 leinwand.beiAuswahl = (an) => { $('bild-insel').hidden = !an; };
 $('btn-bild-loeschen').addEventListener('click', () => leinwand.bildLoeschen());
 $('btn-bild-fertig').addEventListener('click', () => leinwand.auswahlAufheben());
+
+// ----- Prüfen -----
+function ergebnisZeigen(text) {
+  $('ergebnis-text').textContent = text;
+  $('ergebnis-insel').hidden = false;
+}
+
+$('btn-ergebnis-zu').addEventListener('click', () => {
+  $('ergebnis-insel').hidden = true;
+  leinwand.markierungenLoeschen();
+});
+
+// Tippen auf einen Kasten zeigt, was dort nicht stimmt (ohne die Lösung)
+const ART = { fehler: 'Fehler', folgefehler: 'Folgefehler', unklar: 'Nicht lesbar' };
+leinwand.beiMarkierung = (m) => {
+  ergebnisZeigen(`${ART[m.status] || 'Hinweis'}: ${m.kurz}${m.hinweis ? '\n\nDenkanstoß: ' + m.hinweis : ''}`);
+};
+
+async function pruefenStarten() {
+  if (!istAngemeldet()) { anmeldeDialogZeigen(); return; }
+  const bild = leinwand.bildFuerPruefung();
+  if (!bild) { ergebnisZeigen('Die Seite ist noch leer. Schreib zuerst eine Rechnung.'); return; }
+
+  const knopf = $('btn-pruefen');
+  knopf.disabled = true;
+  knopf.classList.add('laeuft');
+  leinwand.markierungenLoeschen();
+  ergebnisZeigen('Gemini prüft deine Rechnung …');
+  try {
+    const e = await rechnungPruefen(bild.base64);
+    leinwand.markierungenSetzen(e.schritte, bild.bereich);
+    const anzahl = (e.schritte || []).filter((s) => s.status !== 'richtig').length;
+    ergebnisZeigen((e.zusammenfassung || 'Fertig geprüft.') +
+      (anzahl ? `\n\n${anzahl} Stelle${anzahl > 1 ? 'n' : ''} markiert. Tippe mit dem Finger auf einen Kasten.` : ''));
+  } catch (fehler) {
+    if (fehler.art === 'anmelden') { $('ergebnis-insel').hidden = true; anmeldeDialogZeigen(); }
+    else ergebnisZeigen('⚠️ ' + fehler.message);
+  } finally {
+    knopf.disabled = false;
+    knopf.classList.remove('laeuft');
+  }
+}
+$('btn-pruefen').addEventListener('click', pruefenStarten);
+
+// ----- Anmeldung -----
+function anmeldeDialogZeigen() {
+  $('anmelde-fehler').hidden = true;
+  $('anmelde-dialog').showModal();
+}
+$('btn-anmelden-abbrechen').addEventListener('click', () => $('anmelde-dialog').close());
+$('anmelde-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const knopf = $('btn-anmelden');
+  knopf.disabled = true;
+  try {
+    await anmelden($('anmelde-email').value.trim(), $('anmelde-passwort').value);
+    $('anmelde-dialog').close();
+    $('anmelde-passwort').value = '';
+    pruefenStarten();   // direkt weiter mit dem Prüfen
+  } catch (fehler) {
+    $('anmelde-fehler').textContent = fehler.message;
+    $('anmelde-fehler').hidden = false;
+  } finally {
+    knopf.disabled = false;
+  }
+});
 
 // ----- Export als PDF -----
 jsPdfVorladen().catch(() => { /* Fehler wird beim Export gemeldet */ });

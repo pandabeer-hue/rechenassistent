@@ -12,6 +12,11 @@
   --papier: #FFFFFF;          /* Farbe der Seite */
   --karo: #E4E8EF;            /* Linien des Karopapiers */
   --seitenlinie: #A9B1BF;     /* gestrichelt: Ende einer A4-Seite */
+  /* Prüfen: Farben der Markierungen (als #RRGGBB, wird in JS verwendet) */
+  --pruef-richtig: #12A37F;
+  --pruef-fehler: #E02D2D;
+  --pruef-folgefehler: #F08A24;
+  --pruef-unklar: #8A93A3;
   /* Stiftfarben */
   --tinte-schwarz: #16181D;
   --tinte-blau: #1F5BD8;
@@ -78,8 +83,8 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: var(--abstand);
-  padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + var(--abstand)) 10px calc(env(safe-area-inset-left) + var(--abstand));
+  padding: calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 6px) 10px calc(env(safe-area-inset-left) + 6px);
+  gap: 8px;
   /* In schmalen Fenstern lässt sich die Leiste seitlich wischen */
   overflow-x: auto;
   overflow-y: hidden;
@@ -130,7 +135,7 @@ body {
 
 /* Ausgewählt: zart grüner Hintergrund */
 .knopf.aktiv { background: var(--akzent-hell); color: var(--akzent); }
-/* Export immer leicht hervorgehoben */
+/* Leicht hervorgehobene Knöpfe (z. B. „Fertig“, „Anmelden“) */
 .knopf.hervor { background: var(--akzent-hell); color: var(--akzent); }
 .knopf:disabled { opacity: 0.35; }
 
@@ -172,6 +177,67 @@ body {
 }
 .plus-menue[hidden] { display: none; }
 .plus-menue .knopf { justify-content: flex-start; gap: 10px; }
+
+/* Prüfen: kräftig grün, weil es der wichtigste Knopf ist */
+.knopf.pruefen { background: var(--akzent); color: #fff; }
+.knopf.pruefen:disabled { opacity: 0.6; }
+.knopf.pruefen.laeuft svg { animation: drehen 1s linear infinite; }
+@keyframes drehen { to { transform: rotate(360deg); } }
+
+.plus-menue .version { padding: 4px 16px 6px; font-size: 12px; }
+
+/* Ergebnis der Prüfung, unten */
+.ergebnis-insel {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 20px);
+  transform: translateX(-50%);
+  width: min(640px, calc(100% - 24px));
+  padding: 8px 8px 8px 18px;
+  gap: 8px;
+}
+.ergebnis-insel[hidden] { display: none; }
+.ergebnis-text {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  max-height: 30vh;
+  overflow-y: auto;
+  white-space: pre-line;   /* Zeilenumbrüche anzeigen */
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Anmeldefenster */
+.dialog {
+  border: none;
+  border-radius: 20px;
+  padding: 24px;
+  width: min(400px, calc(100% - 32px));
+  box-shadow: var(--schatten);
+  color: var(--text);
+}
+.dialog::backdrop { background: rgba(22, 24, 29, 0.35); }
+.dialog h2 { margin: 0 0 6px; font-size: 20px; }
+.dialog label { display: block; margin-top: 14px; font-size: 14px; color: var(--text-gedaempft); }
+.dialog input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--rand);
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 16px;   /* ab 16px zoomt Safari beim Tippen nicht hinein */
+  color: var(--text);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.gedaempft { margin: 0; color: var(--text-gedaempft); font-size: 14px; }
+.fehlertext { margin: 12px 0 0; color: var(--pruef-fehler); font-size: 14px; }
+.dialog-knoepfe { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 
 /* feiner senkrechter Strich zwischen den Knopfgruppen */
 .trenner { width: 1px; height: 24px; margin: 0 4px; background: var(--rand); flex-shrink: 0; }

@@ -76,7 +76,7 @@ Nach jedem Schritt teste ich auf dem iPad.
 1. Repository anlegen und Plan festhalten. (erledigt)
 2. Schreibfläche: Apple Pencil, Radierer, Rückgängig, Leeren, PWA-Manifest, Veröffentlichung über GitHub Pages. (erledigt)
 3. Export als PDF, dazu Farben, Bilder einfügen, neue Leiste. (erledigt)
-4. Supabase-Projekt, Anmeldung und Gemini-Schlüssel einrichten (mache ich selbst, du führst mich).
+4. Supabase-Projekt, Anmeldung und Gemini-Schlüssel einrichten (mache ich selbst, du führst mich). (erledigt)
 5. Edge Function und Knopf „Prüfen“: Haken und rote Kästen.
 6. Erklärung in Stufen beim Tippen auf einen Fehler.
 7. Feinschliff (z. B. Genauigkeit der Kästen, Design).
