@@ -4,10 +4,13 @@
 // immer 1000 Einheiten breit, egal ob das iPad hoch- oder quer gehalten wird.
 // Ein Strich ist { id, punkte: [x, y, druck, x, y, druck, ...] }.
 
-export const DOK_BREITE = 1000;
-const KARO = 25;              // Kästchengröße des Karopapiers
+import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=5';
+export { DOK_BREITE };
+export const KARO = 25;              // Kästchengröße des Karopapiers
 // Die drei Stiftstärken (Grundbreite in Dokument-Einheiten)
 export const STIFT_STAERKEN = { fein: 1.6, mittel: 2.4, dick: 3.6 };
+// Die Stiftfarben (die Farbwerte stehen in css/style.css)
+export const STIFT_FARBEN = ['schwarz', 'blau', 'rot', 'gruen'];
 const RADIERER_RADIUS = 14;   // so nah muss der Radierer an einen Strich
 const MIN_HOEHE = 2000;       // Mindesthöhe des Dokuments
 const PLATZ_UNTEN = 1200;     // so viel Platz bleibt unter dem letzten Strich
@@ -26,6 +29,8 @@ export class Leinwand {
     this.wiederholen = [];  // Stapel für "Vor"
     this.werkzeug = 'stift';
     this.stiftBreite = STIFT_STAERKEN.mittel;
+    this.stiftFarbe = 'schwarz';
+    this.seiten = null;      // A4-Aufteilung (wird bei Bedarf neu berechnet)
 
     this.zoom = 1;          // 1 = ganze Seitenbreite sichtbar
     this.scrollX = 0;       // sichtbare linke obere Ecke (Dokument-Einheiten)
@@ -85,9 +90,13 @@ export class Leinwand {
     const css = getComputedStyle(document.documentElement);
     this.farbe = {
       papier: css.getPropertyValue('--papier').trim(),
-      tinte: css.getPropertyValue('--tinte').trim(),
       karo: css.getPropertyValue('--karo').trim(),
+      seitenlinie: css.getPropertyValue('--seitenlinie').trim(),
+      tinten: {},
     };
+    for (const f of STIFT_FARBEN) {
+      this.farbe.tinten[f] = css.getPropertyValue('--tinte-' + f).trim();
+    }
   }
 
   // ----- Größe, Zoom und Umrechnung -----
@@ -169,7 +178,7 @@ export class Leinwand {
       this.stift = { id: e.id, geloescht: [] };
       this.radieren(p);
     } else {
-      const strich = { id: this.naechsteId++, breite: this.stiftBreite, punkte: [p.x, p.y, e.druck] };
+      const strich = { id: this.naechsteId++, breite: this.stiftBreite, farbe: this.stiftFarbe, punkte: [p.x, p.y, e.druck] };
       this.stift = { id: e.id, strich };
       this.punktZeichnen(strich, 0);
     }
@@ -270,6 +279,7 @@ export class Leinwand {
 
   // ----- Zurück / Vor / Leeren -----
   aktionMerken(aktion) {
+    this.seiten = null;
     this.rueckgaengig.push(aktion);
     this.wiederholen = [];
     this.beiAenderung();
@@ -284,6 +294,7 @@ export class Leinwand {
     } else {
       this.striche = this.striche.filter((s) => !aktion.striche.includes(s));
     }
+    this.seiten = null;
     this.scrollenUm(0, 0);
     this.zeichnen();
     this.beiAenderung();
@@ -315,8 +326,8 @@ export class Leinwand {
   // ----- Speichern und Laden (als einfache Liste) -----
   alsDaten() {
     // Auf eine Nachkommastelle runden, damit es klein bleibt
-    // b = Stiftstärke, p = Punkte
-    return this.striche.map((s) => ({ b: s.breite, p: s.punkte.map((z) => Math.round(z * 10) / 10) }));
+    // b = Stiftstärke, f = Farbe, p = Punkte
+    return this.striche.map((s) => ({ b: s.breite, f: s.farbe, p: s.punkte.map((z) => Math.round(z * 10) / 10) }));
   }
 
   ausDaten(daten) {
@@ -324,9 +335,11 @@ export class Leinwand {
       // Ältere Speicherstände waren nur eine Liste von Punkten
       const punkte = Array.isArray(d) ? d : d.p;
       const breite = Array.isArray(d) ? STIFT_STAERKEN.mittel : d.b;
-      return { id: i + 1, breite, punkte, box: rahmen(punkte) };
+      const farbe = (!Array.isArray(d) && d.f) || 'schwarz';
+      return { id: i + 1, breite, farbe, punkte, box: rahmen(punkte) };
     });
     this.naechsteId = this.striche.length + 1;
+    this.seiten = null;
     this.scrollenUm(0, 0);
     this.zeichnen();
   }
@@ -365,6 +378,18 @@ export class Leinwand {
     }
     ctx.stroke();
 
+    // Gestrichelte Linien: hier endet beim Export eine A4-Seite
+    ctx.strokeStyle = this.farbe.seitenlinie;
+    ctx.lineWidth = 1.5 / this.massstab;
+    ctx.setLineDash([10 / this.massstab, 7 / this.massstab]);
+    ctx.beginPath();
+    for (const y of this.seitenGrenzen()) {
+      if (y < oben || y > unten) continue;
+      ctx.moveTo(0, y); ctx.lineTo(DOK_BREITE, y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+
     // Striche, nur die sichtbaren
     for (const s of this.striche) {
       if (s.box.y2 < oben - 10 || s.box.y1 > unten + 10 ||
@@ -372,6 +397,21 @@ export class Leinwand {
       this.strichZeichnen(s);
     }
     if (this.stift && this.stift.strich) this.strichZeichnen(this.stift.strich);
+  }
+
+  // A4-Aufteilung (nur neu berechnen, wenn sich etwas geändert hat)
+  seitenListe() {
+    if (!this.seiten) this.seiten = seitenAufteilen(this.striche);
+    return this.seiten;
+  }
+
+  // Alle Seitenenden bis zum Ende des Dokuments
+  seitenGrenzen() {
+    const grenzen = this.seitenListe().map((s) => s[1]);
+    let y = grenzen[grenzen.length - 1];
+    const bis = this.dokumentHoehe();
+    while (y + SEITEN_HOEHE < bis) { y += SEITEN_HOEHE; grenzen.push(y); }
+    return grenzen;
   }
 
   strichZeichnen(s) {
@@ -387,13 +427,13 @@ export class Leinwand {
     const breite = s.breite * (0.8 + d * 0.4);  // auch leichter Druck gibt eine gut sichtbare Linie
     if (i === 0) {
       // Erster Punkt als kleiner gefüllter Kreis (sonst fehlen i-Punkte)
-      ctx.fillStyle = this.farbe.tinte;
+      ctx.fillStyle = this.farbe.tinten[s.farbe];
       ctx.beginPath();
       ctx.arc(x, y, breite / 2, 0, Math.PI * 2);
       ctx.fill();
       return;
     }
-    ctx.strokeStyle = this.farbe.tinte;
+    ctx.strokeStyle = this.farbe.tinten[s.farbe];
     ctx.lineCap = 'round';
     ctx.lineWidth = breite;
     ctx.beginPath();

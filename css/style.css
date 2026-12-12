@@ -8,10 +8,15 @@
   --akzent: #0B7A5F;
   --akzent-hell: #E3F2EE;
 
-  /* Diese drei liest js/leinwand.js aus */
+  /* Diese Farben liest js/leinwand.js aus */
   --papier: #FFFFFF;          /* Farbe der Seite */
-  --tinte: #16181D;           /* Farbe des Stifts */
   --karo: #E4E8EF;            /* Linien des Karopapiers */
+  --seitenlinie: #A9B1BF;     /* gestrichelt: Ende einer A4-Seite */
+  /* Stiftfarben */
+  --tinte-schwarz: #16181D;
+  --tinte-blau: #1F5BD8;
+  --tinte-rot: #D93030;
+  --tinte-gruen: #138A4E;
   --schrift: "Inter", system-ui, -apple-system, sans-serif;
 
   --abstand: 12px;
@@ -52,7 +57,7 @@ body {
   border-bottom: 1px solid var(--rand);
 }
 
-.gruppe { display: flex; gap: 6px; }
+.gruppe { display: flex; gap: 4px; }
 
 .knopf {
   display: flex;
@@ -91,18 +96,31 @@ body {
 
 .version {
   align-self: center;
-  margin-left: auto;
   font-size: 12px;
   color: var(--text-gedaempft);
 }
 
-/* Stiftstärke: ein Punkt in passender Größe */
-.knopf.staerke { padding: 0; justify-content: center; }
-.knopf.staerke i {
-  width: var(--punkt);
-  height: var(--punkt);
+/* Stiftfarben und -stärken: runde Punkte */
+.knopf.staerke, .knopf.farbe { padding: 0; justify-content: center; }
+.knopf.staerke i, .knopf.farbe i {
   border-radius: 50%;
-  background: currentColor;
+  background: var(--stift, var(--text));   /* Stärken zeigen die aktuelle Farbe */
+}
+.knopf.staerke i { width: var(--punkt); height: var(--punkt); }
+.knopf.farbe i { width: 20px; height: 20px; }
+.knopf.farbe[data-farbe="schwarz"] i { background: var(--tinte-schwarz); }
+.knopf.farbe[data-farbe="blau"] i { background: var(--tinte-blau); }
+.knopf.farbe[data-farbe="rot"] i { background: var(--tinte-rot); }
+.knopf.farbe[data-farbe="gruen"] i { background: var(--tinte-gruen); }
+
+/* senkrechter Strich zwischen den Knopfgruppen */
+.trenner { width: 1px; margin: 8px 2px; background: var(--rand); }
+
+/* Im Hochformat (schmal): nur Symbole, keine Wörter */
+@media (max-width: 1000px) {
+  .beschriftung { display: none; }
+  .knopf { padding: 0 10px; }
+  .leiste { --abstand: 8px; }
 }
 
 /* ===== Schreibfläche ===== */

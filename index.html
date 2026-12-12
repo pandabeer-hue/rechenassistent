@@ -20,37 +20,46 @@
 </head>
 <body>
   <!-- Werkzeugleiste oben -->
-  <header class="leiste" role="toolbar" aria-label="Werkzeuge">
+  <header id="leiste" class="leiste" role="toolbar" aria-label="Werkzeuge">
     <div class="gruppe">
-      <button id="btn-stift" class="knopf aktiv" aria-pressed="true" title="Stift">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4z"/></svg>
-        <span>Stift</span>
-      </button>
+      <!-- Vier Stiftfarben -->
+      <button class="knopf farbe aktiv" data-farbe="schwarz" aria-pressed="true" aria-label="Stift schwarz" title="Schwarz"><i></i></button>
+      <button class="knopf farbe" data-farbe="blau" aria-pressed="false" aria-label="Stift blau" title="Blau"><i></i></button>
+      <button class="knopf farbe" data-farbe="rot" aria-pressed="false" aria-label="Stift rot" title="Rot"><i></i></button>
+      <button class="knopf farbe" data-farbe="gruen" aria-pressed="false" aria-label="Stift grün" title="Grün"><i></i></button>
+      <span class="trenner" aria-hidden="true"></span>
       <!-- Drei Stiftstärken -->
       <button class="knopf staerke" data-staerke="fein" aria-pressed="false" aria-label="Stiftstärke fein" title="Fein"><i style="--punkt: 5px"></i></button>
       <button class="knopf staerke aktiv" data-staerke="mittel" aria-pressed="true" aria-label="Stiftstärke mittel" title="Mittel"><i style="--punkt: 8px"></i></button>
       <button class="knopf staerke" data-staerke="dick" aria-pressed="false" aria-label="Stiftstärke dick" title="Dick"><i style="--punkt: 12px"></i></button>
-      <button id="btn-radierer" class="knopf" aria-pressed="false" title="Radierer">
+      <span class="trenner" aria-hidden="true"></span>
+      <button id="btn-radierer" class="knopf" aria-pressed="false" aria-label="Radierer" title="Radierer">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20h12M5 15l9-9 5 5-8 8H8z"/></svg>
-        <span>Radierer</span>
+        <span class="beschriftung">Radierer</span>
       </button>
     </div>
 
-    <span class="version" aria-hidden="true">v4</span>
-    <button id="btn-zoom" class="knopf" title="Zoom zurücksetzen" aria-label="Zoom: 100 Prozent. Tippen zum Zurücksetzen">100 %</button>
+    <div class="gruppe">
+      <span class="version" aria-hidden="true">v5</span>
+      <button id="btn-zoom" class="knopf" title="Zoom zurücksetzen" aria-label="Zoom: 100 Prozent. Tippen zum Zurücksetzen">100 %</button>
+    </div>
 
     <div class="gruppe">
-      <button id="btn-rueckgaengig" class="knopf" title="Rückgängig" disabled>
+      <button id="btn-rueckgaengig" class="knopf" aria-label="Zurück" title="Rückgängig" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-3"/></svg>
-        <span>Zurück</span>
+        <span class="beschriftung">Zurück</span>
       </button>
-      <button id="btn-wiederholen" class="knopf" title="Wiederholen" disabled>
+      <button id="btn-wiederholen" class="knopf" aria-label="Vor" title="Wiederholen" disabled>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5M20 12H9a5 5 0 000 10h3"/></svg>
-        <span>Vor</span>
+        <span class="beschriftung">Vor</span>
       </button>
-      <button id="btn-leeren" class="knopf" title="Seite leeren">
+      <button id="btn-leeren" class="knopf" aria-label="Seite leeren" title="Seite leeren">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>
-        <span>Leeren</span>
+        <span class="beschriftung">Leeren</span>
+      </button>
+      <button id="btn-export" class="knopf" aria-label="Als PDF exportieren" title="Als PDF exportieren">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 12v8h14v-8"/></svg>
+        <span class="beschriftung">PDF</span>
       </button>
     </div>
   </header>
@@ -60,6 +69,6 @@
     <canvas id="leinwand" aria-label="Schreibfläche für den Apple Pencil"></canvas>
   </main>
 
-  <script type="module" src="js/app.js?v=4"></script>
+  <script type="module" src="js/app.js?v=5"></script>
 </body>
 </html>
