@@ -55,9 +55,13 @@ body {
   padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + var(--abstand)) 8px calc(env(safe-area-inset-left) + var(--abstand));
   background: var(--leiste);
   border-bottom: 1px solid var(--rand);
+  /* In schmalen Fenstern lässt sich die Leiste seitlich wischen */
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+.leiste::-webkit-scrollbar { display: none; }
 
-.gruppe { display: flex; gap: 4px; }
+.gruppe { display: flex; gap: 4px; flex-shrink: 0; }
 
 .knopf {
   display: flex;

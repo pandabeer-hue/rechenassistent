@@ -4,7 +4,7 @@
 // immer 1000 Einheiten breit, egal ob das iPad hoch- oder quer gehalten wird.
 // Ein Strich ist { id, punkte: [x, y, druck, x, y, druck, ...] }.
 
-import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=5';
+import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=6';
 export { DOK_BREITE };
 export const KARO = 25;              // Kästchengröße des Karopapiers
 // Die drei Stiftstärken (Grundbreite in Dokument-Einheiten)
@@ -242,6 +242,9 @@ export class Leinwand {
     const s = this.stift;
     this.stift = null;
     if (s.strich) {
+      // Letztes Stück bis zum Endpunkt zeichnen
+      const n = s.strich.punkte.length / 3;
+      if (n >= 2) this.punktZeichnen(s.strich, n);
       s.strich.box = rahmen(s.strich.punkte);
       this.striche.push(s.strich);
       this.aktionMerken({ typ: 'neu', striche: [s.strich] });
@@ -415,21 +418,22 @@ export class Leinwand {
   }
 
   strichZeichnen(s) {
-    for (let i = 0; i < s.punkte.length / 3; i++) this.punktZeichnen(s, i, true);
+    const n = s.punkte.length / 3;
+    // Stück 0 = Anfangspunkt, Stücke 1 bis n-1 = Kurven, Stück n = Ende
+    for (let i = 0; i <= (n >= 2 ? n : 0); i++) this.punktZeichnen(s, i, true);
   }
 
-  // Zeichnet das Stück vom vorigen Punkt bis Punkt i
+  // Zeichnet Stück i eines Strichs (beim Schreiben immer das neueste Stück)
   punktZeichnen(s, i, transformIstGesetzt = false) {
     const ctx = this.ctx, pk = s.punkte;
     if (!transformIstGesetzt) this.transformSetzen();
-    const x = pk[i * 3], y = pk[i * 3 + 1], d = pk[i * 3 + 2];
-    const vx = i > 0 ? pk[i * 3 - 3] : x, vy = i > 0 ? pk[i * 3 - 2] : y;
-    const breite = s.breite * (0.8 + d * 0.4);  // auch leichter Druck gibt eine gut sichtbare Linie
+    const k = kurvenStueck(pk, i);
+    const breite = s.breite * (0.8 + k.d * 0.4);  // auch leichter Druck gibt eine gut sichtbare Linie
     if (i === 0) {
       // Erster Punkt als kleiner gefüllter Kreis (sonst fehlen i-Punkte)
       ctx.fillStyle = this.farbe.tinten[s.farbe];
       ctx.beginPath();
-      ctx.arc(x, y, breite / 2, 0, Math.PI * 2);
+      ctx.arc(k.bx, k.by, breite / 2, 0, Math.PI * 2);
       ctx.fill();
       return;
     }
@@ -437,10 +441,30 @@ export class Leinwand {
     ctx.lineCap = 'round';
     ctx.lineWidth = breite;
     ctx.beginPath();
-    ctx.moveTo(vx, vy);
-    ctx.lineTo(x, y);
+    ctx.moveTo(k.ax, k.ay);
+    ctx.quadraticCurveTo(k.cx, k.cy, k.bx, k.by);
     ctx.stroke();
   }
+}
+
+// Weiche Kurven: Statt die Punkte mit geraden Linien zu verbinden, geht jedes
+// Stück von der Mitte zwischen zwei Punkten zur nächsten Mitte und biegt sich
+// dabei zum Punkt dazwischen hin. So entstehen keine Ecken.
+// Gibt Start (a), Biegepunkt (c), Ende (b) und Druck (d) von Stück i zurück.
+export function kurvenStueck(pk, i) {
+  const n = pk.length / 3;
+  const px = (j) => pk[j * 3], py = (j) => pk[j * 3 + 1];
+  const mx = (j) => (px(j) + px(j + 1)) / 2, my = (j) => (py(j) + py(j + 1)) / 2;
+  if (i === 0) {
+    return { ax: px(0), ay: py(0), cx: px(0), cy: py(0), bx: px(0), by: py(0), d: pk[2] };
+  }
+  if (i >= n) {
+    // Ende: gerade von der letzten Mitte bis zum letzten Punkt
+    const ax = mx(n - 2), ay = my(n - 2);
+    return { ax, ay, cx: ax, cy: ay, bx: px(n - 1), by: py(n - 1), d: pk[(n - 1) * 3 + 2] };
+  }
+  const ax = i === 1 ? px(0) : mx(i - 2), ay = i === 1 ? py(0) : my(i - 2);
+  return { ax, ay, cx: px(i - 1), cy: py(i - 1), bx: mx(i - 1), by: my(i - 1), d: pk[i * 3 + 2] };
 }
 
 // Umgebendes Rechteck eines Strichs (für schnelles Radieren und Zeichnen)

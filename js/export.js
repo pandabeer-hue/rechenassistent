@@ -1,6 +1,6 @@
 // Export als PDF mit A4-Seiten (mit Karomuster), z. B. für GoodNotes.
-import { DOK_BREITE, KARO } from './leinwand.js?v=5';
-import { SEITEN_HOEHE } from './seiten.js?v=5';
+import { DOK_BREITE, KARO, kurvenStueck } from './leinwand.js?v=6';
+import { SEITEN_HOEHE } from './seiten.js?v=6';
 
 // Bibliothek jsPDF vom CDN (fertig gebündelte Fassung)
 const JSPDF_URL = 'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js';
@@ -46,20 +46,25 @@ export async function pdfErstellen(leinwand, dateiname) {
       if (s.box.y2 < oben || s.box.y1 >= unten) continue;
       const tinte = farbe.tinten[s.farbe];
       const pk = s.punkte;
-      const pos = (i) => [pk[i * 3] * mm, (pk[i * 3 + 1] - oben) * mm];
-      const breite = (i) => s.breite * (0.8 + pk[i * 3 + 2] * 0.4) * mm;
+      const n = pk.length / 3;
+      const breite = (d) => s.breite * (0.8 + d * 0.4) * mm;
 
       // Erster Punkt als kleiner Kreis (z. B. i-Punkte)
-      const [x0, y0] = pos(0);
       pdf.setFillColor(tinte);
-      pdf.circle(x0, y0, breite(0) / 2, 'F');
+      pdf.circle(pk[0] * mm, (pk[1] - oben) * mm, breite(pk[2]) / 2, 'F');
 
+      // Weiche Kurven wie auf dem Bildschirm (als Bézier-Kurven im PDF)
       pdf.setDrawColor(tinte);
-      for (let i = 1; i < pk.length / 3; i++) {
-        const [vx, vy] = pos(i - 1);
-        const [x, y] = pos(i);
-        pdf.setLineWidth(breite(i));
-        pdf.line(vx, vy, x, y);
+      for (let i = 1; i <= (n >= 2 ? n : 0); i++) {
+        const k = kurvenStueck(pk, i);
+        const ax = k.ax * mm, ay = (k.ay - oben) * mm;
+        const cx = k.cx * mm, cy = (k.cy - oben) * mm;
+        const bx = k.bx * mm, by = (k.by - oben) * mm;
+        // Umrechnung der Kurve in die PDF-Form (Werte relativ zum Startpunkt)
+        const c1x = ax + (2 / 3) * (cx - ax), c1y = ay + (2 / 3) * (cy - ay);
+        const c2x = bx + (2 / 3) * (cx - bx), c2y = by + (2 / 3) * (cy - by);
+        pdf.setLineWidth(breite(k.d));
+        pdf.lines([[c1x - ax, c1y - ay, c2x - ax, c2y - ay, bx - ax, by - ay]], ax, ay, [1, 1], 'S');
       }
     }
   });
