@@ -67,6 +67,7 @@ body {
   color: var(--text);
   font: inherit;
   font-size: 15px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -93,6 +94,15 @@ body {
   margin-left: auto;
   font-size: 12px;
   color: var(--text-gedaempft);
+}
+
+/* Stiftstärke: ein Punkt in passender Größe */
+.knopf.staerke { padding: 0; justify-content: center; }
+.knopf.staerke i {
+  width: var(--punkt);
+  height: var(--punkt);
+  border-radius: 50%;
+  background: currentColor;
 }
 
 /* ===== Schreibfläche ===== */

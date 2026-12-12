@@ -26,13 +26,17 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4z"/></svg>
         <span>Stift</span>
       </button>
+      <!-- Drei Stiftstärken -->
+      <button class="knopf staerke" data-staerke="fein" aria-pressed="false" aria-label="Stiftstärke fein" title="Fein"><i style="--punkt: 5px"></i></button>
+      <button class="knopf staerke aktiv" data-staerke="mittel" aria-pressed="true" aria-label="Stiftstärke mittel" title="Mittel"><i style="--punkt: 8px"></i></button>
+      <button class="knopf staerke" data-staerke="dick" aria-pressed="false" aria-label="Stiftstärke dick" title="Dick"><i style="--punkt: 12px"></i></button>
       <button id="btn-radierer" class="knopf" aria-pressed="false" title="Radierer">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20h12M5 15l9-9 5 5-8 8H8z"/></svg>
         <span>Radierer</span>
       </button>
     </div>
 
-    <span class="version" aria-hidden="true">v3</span>
+    <span class="version" aria-hidden="true">v4</span>
     <button id="btn-zoom" class="knopf" title="Zoom zurücksetzen" aria-label="Zoom: 100 Prozent. Tippen zum Zurücksetzen">100 %</button>
 
     <div class="gruppe">
@@ -56,6 +60,6 @@
     <canvas id="leinwand" aria-label="Schreibfläche für den Apple Pencil"></canvas>
   </main>
 
-  <script type="module" src="js/app.js?v=3"></script>
+  <script type="module" src="js/app.js?v=4"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Startpunkt der App: verbindet die Knöpfe mit der Schreibfläche.
-// ?v=3 sorgt dafür, dass Safari nach einem Update die neue Datei lädt
-import { Leinwand } from './leinwand.js?v=3';
+// ?v=… sorgt dafür, dass Safari nach einem Update die neue Datei lädt
+import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=4';
 
 const SPEICHER_NAME = 'rechenassistent-dokument';
 const $ = (id) => document.getElementById(id);
@@ -23,12 +23,28 @@ try {
 }
 
 // ----- Knöpfe -----
+function markieren(knopf, an) {
+  knopf.classList.toggle('aktiv', an);
+  knopf.setAttribute('aria-pressed', String(an));
+}
+
 function werkzeugWaehlen(name) {
   leinwand.werkzeug = name;
   for (const [id, w] of [['btn-stift', 'stift'], ['btn-radierer', 'radierer']]) {
-    $(id).classList.toggle('aktiv', w === name);
-    $(id).setAttribute('aria-pressed', String(w === name));
+    markieren($(id), w === name);
   }
+  // Beim Radierer ist keine Stiftstärke ausgewählt
+  for (const k of document.querySelectorAll('.staerke')) {
+    markieren(k, name === 'stift' && STIFT_STAERKEN[k.dataset.staerke] === leinwand.stiftBreite);
+  }
+}
+
+// Stiftstärke wählen (schaltet automatisch auf den Stift)
+for (const k of document.querySelectorAll('.staerke')) {
+  k.addEventListener('click', () => {
+    leinwand.stiftBreite = STIFT_STAERKEN[k.dataset.staerke];
+    werkzeugWaehlen('stift');
+  });
 }
 
 $('btn-stift').addEventListener('click', () => werkzeugWaehlen('stift'));

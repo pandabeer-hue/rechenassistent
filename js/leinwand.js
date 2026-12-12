@@ -6,7 +6,8 @@
 
 export const DOK_BREITE = 1000;
 const KARO = 25;              // Kästchengröße des Karopapiers
-const STIFT_BREITE = 2.4;     // Grundbreite des Stifts
+// Die drei Stiftstärken (Grundbreite in Dokument-Einheiten)
+export const STIFT_STAERKEN = { fein: 1.6, mittel: 2.4, dick: 3.6 };
 const RADIERER_RADIUS = 14;   // so nah muss der Radierer an einen Strich
 const MIN_HOEHE = 2000;       // Mindesthöhe des Dokuments
 const PLATZ_UNTEN = 1200;     // so viel Platz bleibt unter dem letzten Strich
@@ -24,6 +25,7 @@ export class Leinwand {
     this.rueckgaengig = []; // Stapel für "Zurück"
     this.wiederholen = [];  // Stapel für "Vor"
     this.werkzeug = 'stift';
+    this.stiftBreite = STIFT_STAERKEN.mittel;
 
     this.zoom = 1;          // 1 = ganze Seitenbreite sichtbar
     this.scrollX = 0;       // sichtbare linke obere Ecke (Dokument-Einheiten)
@@ -167,7 +169,7 @@ export class Leinwand {
       this.stift = { id: e.id, geloescht: [] };
       this.radieren(p);
     } else {
-      const strich = { id: this.naechsteId++, punkte: [p.x, p.y, e.druck] };
+      const strich = { id: this.naechsteId++, breite: this.stiftBreite, punkte: [p.x, p.y, e.druck] };
       this.stift = { id: e.id, strich };
       this.punktZeichnen(strich, 0);
     }
@@ -313,11 +315,17 @@ export class Leinwand {
   // ----- Speichern und Laden (als einfache Liste) -----
   alsDaten() {
     // Auf eine Nachkommastelle runden, damit es klein bleibt
-    return this.striche.map((s) => s.punkte.map((z) => Math.round(z * 10) / 10));
+    // b = Stiftstärke, p = Punkte
+    return this.striche.map((s) => ({ b: s.breite, p: s.punkte.map((z) => Math.round(z * 10) / 10) }));
   }
 
   ausDaten(daten) {
-    this.striche = daten.map((punkte, i) => ({ id: i + 1, punkte, box: rahmen(punkte) }));
+    this.striche = daten.map((d, i) => {
+      // Ältere Speicherstände waren nur eine Liste von Punkten
+      const punkte = Array.isArray(d) ? d : d.p;
+      const breite = Array.isArray(d) ? STIFT_STAERKEN.mittel : d.b;
+      return { id: i + 1, breite, punkte, box: rahmen(punkte) };
+    });
     this.naechsteId = this.striche.length + 1;
     this.scrollenUm(0, 0);
     this.zeichnen();
@@ -376,7 +384,7 @@ export class Leinwand {
     if (!transformIstGesetzt) this.transformSetzen();
     const x = pk[i * 3], y = pk[i * 3 + 1], d = pk[i * 3 + 2];
     const vx = i > 0 ? pk[i * 3 - 3] : x, vy = i > 0 ? pk[i * 3 - 2] : y;
-    const breite = STIFT_BREITE * (0.8 + d * 0.4);  // auch leichter Druck gibt eine gut sichtbare Linie
+    const breite = s.breite * (0.8 + d * 0.4);  // auch leichter Druck gibt eine gut sichtbare Linie
     if (i === 0) {
       // Erster Punkt als kleiner gefüllter Kreis (sonst fehlen i-Punkte)
       ctx.fillStyle = this.farbe.tinte;
