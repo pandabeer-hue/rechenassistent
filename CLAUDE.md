@@ -83,7 +83,7 @@ Nach jedem Schritt teste ich auf dem iPad.
 
 ## Offene Punkte
 
-- Erklärungen kommen als Bausteine (text, formel, schritt, merke, vergleich); Farben in Formeln über \\rot, \\gruen, \\blau, \\orange, Lücken über \\luecke (js/erklaerung.js).
+- Erklärungen kommen als Bausteine (text, formel, schritt, merke, vergleich); Farben in Formeln über \rot, \gruen, \blau, \orange, Lücken über \luecke (js/erklaerung.js).
 
 - Die Edge Function heißt in Supabase „pruefen“, ihre Adresse (Slug) ist aber `super-processor` (steht in js/konfig.js).
 - Gemini-Schlüssel aus AI Studio beginnen mit „AQ.“ und werden im Header `x-goog-api-key` geschickt. Klassische „AIza“-Schlüssel gibt es für Gemini nicht mehr.
