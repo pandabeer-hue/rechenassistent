@@ -1,11 +1,11 @@
 // Startpunkt der App: verbindet die Knöpfe mit der Schreibfläche.
 // ?v=… sorgt dafür, dass Safari nach einem Update die neue Datei lädt
-import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=16';
-import { jsPdfVorladen, pdfErstellen } from './export.js?v=16';
-import { istAngemeldet, anmelden, rechnungPruefen } from './pruefen.js?v=16';
-import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=16';
-import { erklaerungEinrichten } from './erklaerung.js?v=16';
-import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=16'; // AUSPROBIEREN (Doppeltipp)
+import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=17';
+import { jsPdfVorladen, pdfErstellen } from './export.js?v=17';
+import { istAngemeldet, anmelden, rechnungPruefen } from './pruefen.js?v=17';
+import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=17';
+import { erklaerungEinrichten } from './erklaerung.js?v=17';
+import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=17'; // AUSPROBIEREN (Doppeltipp)
 
 const SPEICHER_NAME = 'rechenassistent-dokument';
 const $ = (id) => document.getElementById(id);
@@ -158,10 +158,17 @@ $('btn-ergebnis-zu').addEventListener('click', () => {
 });
 
 // Tippen auf einen Kasten öffnet die Erklärung in Stufen
-const erklaerung = erklaerungEinrichten();
+// Beim Schließen der Karte die Hervorhebung des Kastens wegnehmen
+const erklaerung = erklaerungEinrichten(() => leinwand.markierungAktivieren(null));
+let eigeneLoesung = null;   // Lösung der ganzen Aufgabe aus der letzten Prüfung
 leinwand.beiMarkierung = (m) => {
   $('ergebnis-insel').hidden = true;
-  erklaerung.zeigen(m);
+  leinwand.markierungAktivieren(m);
+  erklaerung.zeigen(m, eigeneLoesung);
+};
+// Schreibt man an einer markierten Stelle, verschwindet der Kasten (und seine Karte)
+leinwand.beiMarkierungWeg = (weg) => {
+  if (weg.includes(erklaerung.aktuell)) erklaerung.verstecken();
 };
 
 // Neutrale Zusammenfassung: zählt nur, verrät nichts über die Fehler
@@ -191,6 +198,7 @@ async function pruefenStarten() {
   try {
     const e = await rechnungPruefen(bild.base64);
     leinwand.markierungenSetzen(e.schritte, bild.bereich);
+    eigeneLoesung = e.loesung || null;
     ergebnisZeigen(zusammenfassen(e.schritte || []));
   } catch (fehler) {
     if (fehler.art === 'anmelden') { $('ergebnis-insel').hidden = true; anmeldeDialogZeigen(); }

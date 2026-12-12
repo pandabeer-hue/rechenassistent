@@ -76,6 +76,11 @@ Bei "folgefehler": erklären, dass der Schritt an sich richtig gerechnet ist,
 und auf den früheren Fehler verweisen. Übung nur, wenn sinnvoll.
 Bei "unklar": in kurz sagen, was nicht lesbar ist; die anderen Felder leer lassen.
 Bei "richtig" bleiben hinweis, uebung, uebung_loesung und erklaerung leer (leere Listen).
+loesung (für die ganze Aufgabe, nicht pro Schritt): die vollständige, richtige
+Lösung genau der Aufgabe der Studentin, möglichst auf ihrem eigenen Lösungsweg.
+Als Bausteine: nummerierte "schritt"-Bausteine, am Ende das Ergebnis als
+"formel" mit \\gruen{...} hervorgehoben. Die Studentin sieht sie erst ganz
+zum Schluss auf eigenen Wunsch. Ist alles richtig, bleibt loesung leer.
 zusammenfassung: nur neutral, z. B. "Ein Fehler gefunden.", ohne Details.
 
 Schreibe auf Deutsch.`;
@@ -102,6 +107,7 @@ const SCHEMA = {
   properties: {
     aufgabe: { type: 'STRING', description: 'Kurz: worum geht es in der Aufgabe' },
     zusammenfassung: { type: 'STRING', description: 'Neutral, ohne Details zum Fehler' },
+    loesung: BAUSTEINE,
     schritte: {
       type: 'ARRAY',
       items: {

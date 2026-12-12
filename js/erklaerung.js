@@ -120,17 +120,20 @@ function bausteineBauen(bausteine) {
 
 const ART = { fehler: 'Fehler', folgefehler: 'Folgefehler', unklar: 'Nicht lesbar' };
 
-// Die Stufen, die es für diese Markierung gibt (leere werden übersprungen)
-function stufenVon(m) {
+// Die Stufen, die es für diese Markierung gibt (leere werden übersprungen).
+// loesung = vollständige Lösung der eigenen Aufgabe (ganz zum Schluss)
+function stufenVon(m, loesung) {
+  const mitLoesung = m.status === 'fehler' || m.status === 'folgefehler';
   return [
     { titel: 'Denkanstoß', inhalt: alsBausteine(m.hinweis), knopf: 'Denkanstoß zeigen', klasse: 'denkanstoss' },
     { titel: 'Übung', inhalt: alsBausteine(m.uebung), knopf: 'Übung zeigen', klasse: 'uebung' },
     { titel: 'Lösung der Übung', inhalt: alsBausteine(m.uebung_loesung), knopf: 'Lösung der Übung zeigen', klasse: 'loesung' },
     { titel: 'Erklärung', inhalt: alsBausteine(m.erklaerung), knopf: 'Ganze Erklärung zeigen', klasse: 'erklaerung' },
+    { titel: 'Lösung deiner Aufgabe', inhalt: mitLoesung ? alsBausteine(loesung) : [], knopf: 'Lösung deiner Aufgabe zeigen', klasse: 'eigene' },
   ].filter((s) => s.inhalt.length);
 }
 
-export function erklaerungEinrichten() {
+export function erklaerungEinrichten(beimSchliessen) {
   const karte = document.getElementById('erklaer-karte');
   const inhalt = document.getElementById('erklaer-inhalt');
   const weiter = document.getElementById('btn-erklaer-weiter');
@@ -160,14 +163,21 @@ export function erklaerungEinrichten() {
     teil.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
 
-  document.getElementById('btn-erklaer-zu').addEventListener('click', () => { karte.hidden = true; });
+  function schliessen() {
+    karte.hidden = true;
+    aktuell = null;
+    if (beimSchliessen) beimSchliessen();
+  }
+  let aktuell = null;   // Markierung, die gerade erklärt wird
+  document.getElementById('btn-erklaer-zu').addEventListener('click', schliessen);
 
   return {
     // Karte für eine angetippte Markierung öffnen
-    zeigen(m) {
+    zeigen(m, loesung) {
+      aktuell = m;
       inhalt.replaceChildren();
       abschnitt(ART[m.status] || 'Hinweis', alsBausteine(m.kurz), 'kopf ' + m.status);
-      stufen = stufenVon(m);
+      stufen = stufenVon(m, loesung);
       gezeigt = 0;
       // Der Denkanstoß kommt sofort mit, die anderen Stufen auf Knopfdruck
       if (stufen[0]?.titel === 'Denkanstoß') weiter.click();
@@ -175,6 +185,8 @@ export function erklaerungEinrichten() {
       karte.hidden = false;
       inhalt.scrollTop = 0;
     },
-    verstecken() { karte.hidden = true; },
+    verstecken() { if (!karte.hidden) schliessen(); },
+    // Die gerade erklärte Markierung (oder null)
+    get aktuell() { return karte.hidden ? null : aktuell; },
   };
 }

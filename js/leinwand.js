@@ -5,7 +5,7 @@
 // Ein Strich ist { id, punkte: [x, y, druck, x, y, druck, ...] }.
 // Ein Bild ist { id, x, y, b (Breite), h (Höhe), daten (Bilddatei als Text), img }.
 
-import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=16';
+import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=17';
 export { DOK_BREITE };
 export const KARO = 25;              // Kästchengröße des Karopapiers
 // Die drei Stiftstärken (Grundbreite in Dokument-Einheiten)
@@ -33,6 +33,8 @@ export class Leinwand {
     this.beiAuswahl = null; // wird aufgerufen, wenn ein Bild (ab)gewählt wird
     this.markierungen = []; // Ergebnis der Prüfung: Haken und Kästen
     this.beiMarkierung = null; // wird aufgerufen, wenn eine Markierung angetippt wird
+    this.aktiveMarkierung = null;    // die gerade angetippte Markierung (hervorgehoben)
+    this.beiMarkierungWeg = null;    // wird aufgerufen, wenn Markierungen verschwinden
     this.naechsteId = 1;
     this.rueckgaengig = []; // Stapel für "Zurück"
     this.wiederholen = [];  // Stapel für "Vor"
@@ -309,8 +311,10 @@ export class Leinwand {
       s.strich.box = rahmen(s.strich.punkte);
       this.striche.push(s.strich);
       this.aktionMerken({ typ: 'neu', striche: [s.strich] });
+      this.markierungenBeiAenderung([s.strich]);
     } else if (s.geloescht.length) {
       this.aktionMerken({ typ: 'weg', striche: s.geloescht });
+      this.markierungenBeiAenderung(s.geloescht);
     }
   }
 
@@ -548,7 +552,29 @@ export class Leinwand {
 
   markierungenLoeschen() {
     this.markierungen = [];
+    this.aktiveMarkierung = null;
     this.zeichnen();
+  }
+
+  // Angetippte Markierung hervorheben (null = keine)
+  markierungAktivieren(m) {
+    this.aktiveMarkierung = m;
+    this.zeichnen();
+  }
+
+  // Wird an einer markierten Stelle geschrieben oder radiert,
+  // verschwindet die Markierung dort (sie passt ja nicht mehr)
+  markierungenBeiAenderung(striche) {
+    const rand = 4;  // etwas Spielraum in Dokument-Einheiten
+    const beruehrt = (m) => striche.some((s) => s.box &&
+      s.box.x1 < m.x2 + rand && s.box.x2 > m.x1 - rand &&
+      s.box.y1 < m.y2 + rand && s.box.y2 > m.y1 - rand);
+    const weg = this.markierungen.filter(beruehrt);
+    if (!weg.length) return;
+    this.markierungen = this.markierungen.filter((m) => !weg.includes(m));
+    if (weg.includes(this.aktiveMarkierung)) this.aktiveMarkierung = null;
+    this.zeichnen();
+    if (this.beiMarkierungWeg) this.beiMarkierungWeg(weg, this.markierungen);
   }
 
   markierungenZeichnen() {
@@ -569,13 +595,25 @@ export class Leinwand {
         ctx.lineTo(x + g, y - g * 0.55);
         ctx.stroke();
       } else {
-        // Kasten um die Stelle; Folgefehler und Unklares gestrichelt
-        const r = 4 * px;
-        ctx.lineWidth = 2.5 * px;
+        // Kasten um die Stelle; Folgefehler und Unklares gestrichelt.
+        // Der angetippte Kasten wird dicker, kräftiger gefüllt und bekommt einen Schein.
+        const aktiv = m === this.aktiveMarkierung;
+        const r = (aktiv ? 6 : 4) * px;
+        if (aktiv) {
+          ctx.save();
+          ctx.lineWidth = 10 * px;
+          ctx.strokeStyle = farbe + '33';
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.roundRect(m.x1 - r, m.y1 - r, m.x2 - m.x1 + 2 * r, m.y2 - m.y1 + 2 * r, 8 * px);
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.lineWidth = (aktiv ? 4 : 2.5) * px;
         ctx.setLineDash(m.status === 'fehler' ? [] : [6 * px, 4 * px]);
-        ctx.fillStyle = farbe + '14';  // ganz zarte Füllung
+        ctx.fillStyle = farbe + (aktiv ? '2E' : '14');  // zarte Füllung, angetippt kräftiger
         ctx.beginPath();
-        ctx.roundRect(m.x1 - r, m.y1 - r, m.x2 - m.x1 + 2 * r, m.y2 - m.y1 + 2 * r, 6 * px);
+        ctx.roundRect(m.x1 - r, m.y1 - r, m.x2 - m.x1 + 2 * r, m.y2 - m.y1 + 2 * r, (aktiv ? 8 : 6) * px);
         ctx.fill();
         ctx.stroke();
       }
