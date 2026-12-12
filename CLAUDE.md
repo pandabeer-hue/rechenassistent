@@ -78,10 +78,12 @@ Nach jedem Schritt teste ich auf dem iPad.
 3. Export als PDF, dazu Farben, Bilder einfügen, neue Leiste. (erledigt)
 4. Supabase-Projekt, Anmeldung und Gemini-Schlüssel einrichten (mache ich selbst, du führst mich). (erledigt)
 5. Edge Function und Knopf „Prüfen“: Haken und rote Kästen. (erledigt)
-6. Erklärung in Stufen beim Tippen auf einen Fehler.
+6. Erklärung in Stufen beim Tippen auf einen Fehler. (erledigt)
 7. Feinschliff (z. B. Genauigkeit der Kästen, Design).
 
 ## Offene Punkte
+
+- Erklärungen kommen als Bausteine (text, formel, schritt, merke, vergleich); Farben in Formeln über \\rot, \\gruen, \\blau, \\orange, Lücken über \\luecke (js/erklaerung.js).
 
 - Die Edge Function heißt in Supabase „pruefen“, ihre Adresse (Slug) ist aber `super-processor` (steht in js/konfig.js).
 - Gemini-Schlüssel aus AI Studio beginnen mit „AQ.“ und werden im Header `x-goog-api-key` geschickt. Klassische „AIza“-Schlüssel gibt es für Gemini nicht mehr.
