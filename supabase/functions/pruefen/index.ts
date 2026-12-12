@@ -8,7 +8,7 @@
 // und GEMINI_MODELL_ERSATZ (Standard: gemini-flash-lite-latest), wird genutzt,
 // wenn das Tageskontingent des ersten Modells aufgebraucht ist.
 // GEMINI_DENKEN: wie lange Gemini vor der Antwort nachdenkt:
-// minimal, low (Standard, schneller), medium, high (gründlich, langsam)
+// minimal, low (schneller, aber ungenauer), medium, high (Standard, gründlich)
 // oder aus (Gemini entscheidet selbst, wie vor dieser Einstellung).
 
 const CORS = {
@@ -165,7 +165,7 @@ function antwort(daten: unknown, status = 200) {
 
 // art: 'pruefen' (Kästen und Erklärungen) oder 'loesung' (nur die Lösung der Aufgabe)
 async function geminiFragen(modell: string, bild: string, schluessel: string, art = 'pruefen') {
-  const denken = (Deno.env.get('GEMINI_DENKEN') || 'low').trim().toLowerCase();
+  const denken = (Deno.env.get('GEMINI_DENKEN') || 'high').trim().toLowerCase();
   let mitDenken = denken !== 'aus';
   // Erst wie von Google empfohlen im Header (nötig für neue „AQ.“-Schlüssel),
   // bei 401 noch einmal klassisch als ?key=
