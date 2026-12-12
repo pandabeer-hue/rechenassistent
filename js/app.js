@@ -1,8 +1,9 @@
 // Startpunkt der App: verbindet die Knöpfe mit der Schreibfläche.
 // ?v=… sorgt dafür, dass Safari nach einem Update die neue Datei lädt
-import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=10';
-import { jsPdfVorladen, pdfErstellen } from './export.js?v=10';
-import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=10'; // AUSPROBIEREN (Doppeltipp)
+import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=12';
+import { jsPdfVorladen, pdfErstellen } from './export.js?v=12';
+import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=12';
+import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=12'; // AUSPROBIEREN (Doppeltipp)
 
 const SPEICHER_NAME = 'rechenassistent-dokument';
 const $ = (id) => document.getElementById(id);
@@ -21,8 +22,16 @@ new ResizeObserver(() => leinwand.obenFreiSetzen($('leiste').offsetHeight)).obse
 
 // Zuletzt geschriebenes Dokument wiederherstellen (bleibt auch nach dem Schließen)
 try {
-  const gespeichert = localStorage.getItem(SPEICHER_NAME);
-  if (gespeichert) leinwand.ausDaten(JSON.parse(gespeichert));
+  const gespeichert = JSON.parse(localStorage.getItem(SPEICHER_NAME) || 'null');
+  if (Array.isArray(gespeichert)) {
+    leinwand.ausDaten(gespeichert);            // älterer Speicherstand: nur Striche
+  } else if (gespeichert) {
+    leinwand.ausDaten(gespeichert.striche);
+    // Bilder liegen in der Browser-Datenbank und kommen etwas später dazu
+    bilderLaden(gespeichert.bilder || [])
+      .then((liste) => leinwand.bilderSetzen(liste))
+      .catch((fehler) => console.warn('Bilder konnten nicht geladen werden', fehler));
+  }
 } catch (fehler) {
   console.warn('Gespeichertes Dokument konnte nicht geladen werden', fehler);
 }
@@ -78,6 +87,60 @@ $('btn-leeren').addEventListener('click', () => {
   }
 });
 
+// ----- Bilder einfügen -----
+async function bildHinzufuegen(holen) {
+  try {
+    const blob = await holen();
+    if (!blob) return;                        // abgebrochen
+    const { daten, img } = await bildVorbereiten(blob);
+    const id = neueBildId();
+    await bildSpeichern(id, daten);
+    leinwand.bildEinfuegen(id, daten, img);
+  } catch (fehler) {
+    // "NotAllowedError": die „Einfügen“-Blase wurde nicht angetippt
+    if (fehler.name === 'NotAllowedError') return;
+    alert('Einfügen hat nicht geklappt: ' + fehler.message);
+  }
+}
+
+// „+“-Knopf öffnet ein kleines Menü direkt darunter
+function menueZeigen(an) {
+  const menue = $('plus-menue'), knopf = $('btn-plus');
+  menue.hidden = !an;
+  knopf.setAttribute('aria-expanded', String(an));
+  knopf.classList.toggle('aktiv', an);
+  if (an) {
+    const r = knopf.getBoundingClientRect(), bereich = $('leinwand').getBoundingClientRect();
+    menue.style.top = (r.bottom - bereich.top + 8) + 'px';
+    menue.style.right = Math.max(8, bereich.right - r.right) + 'px';
+  }
+}
+$('btn-plus').addEventListener('click', () => menueZeigen($('plus-menue').hidden));
+$('leinwand').addEventListener('touchstart', () => menueZeigen(false));
+$('leinwand').addEventListener('pointerdown', () => menueZeigen(false));
+
+// Aus der Zwischenablage (z. B. kopierter Ausschnitt aus GoodNotes)
+$('btn-einfuegen').addEventListener('click', () => { menueZeigen(false); bildHinzufuegen(ausZwischenablage); });
+
+// Aus der Dateien-App (Bild oder PDF)
+$('btn-datei').addEventListener('click', () => { menueZeigen(false); $('datei-wahl').click(); });
+$('datei-wahl').addEventListener('change', (e) => {
+  const datei = e.target.files[0];
+  e.target.value = '';                        // damit dieselbe Datei nochmal gewählt werden kann
+  if (datei) bildHinzufuegen(() => ausDatei(datei));
+});
+
+// Mit Tastatur (Cmd+V) einfügen
+document.addEventListener('paste', (e) => {
+  const datei = [...e.clipboardData.files].find((f) => f.type.startsWith('image/'));
+  if (datei) { e.preventDefault(); bildHinzufuegen(() => datei); }
+});
+
+// Ausgewähltes Bild: kleine Insel unten mit „Löschen“ und „Fertig“
+leinwand.beiAuswahl = (an) => { $('bild-insel').hidden = !an; };
+$('btn-bild-loeschen').addEventListener('click', () => leinwand.bildLoeschen());
+$('btn-bild-fertig').addEventListener('click', () => leinwand.auswahlAufheben());
+
 // ----- Export als PDF -----
 jsPdfVorladen().catch(() => { /* Fehler wird beim Export gemeldet */ });
 
@@ -117,7 +180,8 @@ function beiAenderung() {
   clearTimeout(speicherTimer);
   speicherTimer = setTimeout(() => {
     try {
-      localStorage.setItem(SPEICHER_NAME, JSON.stringify(leinwand.alsDaten()));
+      const daten = { striche: leinwand.alsDaten(), bilder: leinwand.bilderDaten() };
+      localStorage.setItem(SPEICHER_NAME, JSON.stringify(daten));
     } catch (fehler) {
       console.warn('Speichern fehlgeschlagen (Speicher voll?)', fehler);
     }

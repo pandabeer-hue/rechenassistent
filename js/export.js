@@ -1,6 +1,6 @@
 // Export als PDF mit A4-Seiten (mit Karomuster), z. B. für GoodNotes.
-import { DOK_BREITE, KARO, kurvenStueck } from './leinwand.js?v=10';
-import { SEITEN_HOEHE } from './seiten.js?v=10';
+import { DOK_BREITE, KARO, kurvenStueck } from './leinwand.js?v=12';
+import { SEITEN_HOEHE } from './seiten.js?v=12';
 
 // Bibliothek jsPDF vom CDN (fertig gebündelte Fassung)
 const JSPDF_URL = 'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js';
@@ -39,6 +39,19 @@ export async function pdfErstellen(leinwand, dateiname) {
       pdf.line(0, (y - oben) * mm, 210, (y - oben) * mm);
     }
 
+    // Alles Weitere nur bis zum Seitenschnitt zeigen (sonst doppelt auf zwei Seiten)
+    pdf.saveGraphicsState();
+    pdf.rect(0, 0, 210, (unten - oben) * mm, null);
+    pdf.clip();
+    pdf.discardPath();
+
+    // Eingefügte Bilder (unter der Schrift)
+    for (const b of leinwand.bilder) {
+      if (b.box.y2 < oben || b.box.y1 >= unten) continue;
+      const format = b.daten.startsWith('data:image/jpeg') ? 'JPEG' : 'PNG';
+      pdf.addImage(b.daten, format, b.x * mm, (b.y - oben) * mm, b.b * mm, b.h * mm, b.id);
+    }
+
     // Alle Striche, die auf dieser Seite liegen
     pdf.setLineCap('round');
     pdf.setLineJoin('round');
@@ -67,6 +80,7 @@ export async function pdfErstellen(leinwand, dateiname) {
         pdf.lines([[c1x - ax, c1y - ay, c2x - ax, c2y - ay, bx - ax, by - ay]], ax, ay, [1, 1], 'S');
       }
     }
+    pdf.restoreGraphicsState();
   });
 
   const blob = pdf.output('blob');

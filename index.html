@@ -43,7 +43,7 @@
       </div>
 
       <div class="insel klein">
-        <span class="version" aria-hidden="true">v10</span>
+        <span class="version" aria-hidden="true">v12</span>
         <button id="btn-zoom" class="knopf zoom" aria-label="Zoom: 100 Prozent. Tippen zum Zurücksetzen">100 %</button>
       </div>
 
@@ -58,13 +58,37 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12"/><path d="M9 7V4h6v3"/></svg>
         </button>
         <span class="trenner" aria-hidden="true"></span>
+        <button id="btn-plus" class="knopf" aria-label="Bild einfügen" aria-haspopup="true" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <input id="datei-wahl" type="file" accept="image/*,application/pdf,.pdf" hidden>
+        <span class="trenner" aria-hidden="true"></span>
         <button id="btn-export" class="knopf hervor" aria-label="Als PDF exportieren">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></svg>
         </button>
       </div>
     </header>
+
+    <!-- Menü des „+“-Knopfs -->
+    <div id="plus-menue" class="insel plus-menue" role="menu" hidden>
+      <button id="btn-einfuegen" class="knopf text" role="menuitem">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/></svg>
+        Aus Zwischenablage
+      </button>
+      <button id="btn-datei" class="knopf text" role="menuitem">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
+        Aus Dateien (Bild oder PDF)
+      </button>
+    </div>
+
+    <!-- Erscheint, wenn ein Bild ausgewählt ist -->
+    <div id="bild-insel" class="insel bild-insel" role="toolbar" aria-label="Bild" hidden>
+      <span class="bild-text">Bild verschieben oder am Griff vergrößern</span>
+      <button id="btn-bild-loeschen" class="knopf text">Löschen</button>
+      <button id="btn-bild-fertig" class="knopf text hervor">Fertig</button>
+    </div>
   </main>
 
-  <script type="module" src="js/app.js?v=10"></script>
+  <script type="module" src="js/app.js?v=12"></script>
 </body>
 </html>

@@ -150,5 +150,28 @@ body {
 .knopf.farbe[data-farbe="rot"] i { background: var(--tinte-rot); }
 .knopf.farbe[data-farbe="gruen"] i { background: var(--tinte-gruen); }
 
+/* Insel unten, wenn ein Bild ausgewählt ist */
+.bild-insel {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 20px);
+  transform: translateX(-50%);
+  padding-left: 16px;
+  gap: 6px;
+}
+.bild-insel[hidden] { display: none; }
+.bild-text { font-size: 14px; color: var(--text-gedaempft); white-space: nowrap; margin-right: 6px; }
+.knopf.text { padding: 0 16px; font-size: 15px; }
+
+/* Menü unter dem „+“-Knopf */
+.plus-menue {
+  position: absolute;
+  flex-direction: column;
+  align-items: stretch;
+  z-index: 2;
+}
+.plus-menue[hidden] { display: none; }
+.plus-menue .knopf { justify-content: flex-start; gap: 10px; }
+
 /* feiner senkrechter Strich zwischen den Knopfgruppen */
 .trenner { width: 1px; height: 24px; margin: 0 4px; background: var(--rand); flex-shrink: 0; }

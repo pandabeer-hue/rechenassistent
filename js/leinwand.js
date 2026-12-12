@@ -3,8 +3,9 @@
 // Alle Striche werden in "Dokument-Einheiten" gespeichert: Die Seite ist
 // immer 1000 Einheiten breit, egal ob das iPad hoch- oder quer gehalten wird.
 // Ein Strich ist { id, punkte: [x, y, druck, x, y, druck, ...] }.
+// Ein Bild ist { id, x, y, b (Breite), h (Höhe), daten (Bilddatei als Text), img }.
 
-import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=10';
+import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=12';
 export { DOK_BREITE };
 export const KARO = 25;              // Kästchengröße des Karopapiers
 // Die drei Stiftstärken (Grundbreite in Dokument-Einheiten)
@@ -15,6 +16,8 @@ const RADIERER_RADIUS = 14;   // so nah muss der Radierer an einen Strich
 const MIN_HOEHE = 2000;       // Mindesthöhe des Dokuments
 const PLATZ_UNTEN = 1200;     // so viel Platz bleibt unter dem letzten Strich
 const ZOOM_MAX = 5;           // höchstens 5-fach vergrößern
+const GRIFF = 22;             // Pixel: Größe des Griffs zum Ändern der Bildgröße
+const MIN_BILD = 40;          // so schmal darf ein Bild höchstens werden
 
 export class Leinwand {
   constructor(canvas, beiAenderung, beiZoom) {
@@ -24,6 +27,10 @@ export class Leinwand {
     this.beiZoom = beiZoom;           // wird aufgerufen, wenn sich der Zoom ändert
 
     this.striche = [];      // alle Striche, nach id sortiert
+    this.bilder = [];       // eingefügte Bilder (liegen unter der Schrift)
+    this.auswahl = null;    // gerade ausgewähltes Bild
+    this.ziehen = null;     // Bild wird gerade verschoben oder vergrößert
+    this.beiAuswahl = null; // wird aufgerufen, wenn ein Bild (ab)gewählt wird
     this.naechsteId = 1;
     this.rueckgaengig = []; // Stapel für "Zurück"
     this.wiederholen = [];  // Stapel für "Vor"
@@ -94,6 +101,7 @@ export class Leinwand {
       hintergrund: css.getPropertyValue('--hintergrund').trim(),
       karo: css.getPropertyValue('--karo').trim(),
       seitenlinie: css.getPropertyValue('--seitenlinie').trim(),
+      akzent: css.getPropertyValue('--akzent').trim(),
       tinten: {},
     };
     for (const f of STIFT_FARBEN) {
@@ -132,6 +140,7 @@ export class Leinwand {
   dokumentHoehe() {
     let unten = 0;
     for (const s of this.striche) unten = Math.max(unten, s.box.y2);
+    for (const b of this.bilder) unten = Math.max(unten, b.box.y2);
     return Math.max(MIN_HOEHE, unten + PLATZ_UNTEN);
   }
 
@@ -174,11 +183,24 @@ export class Leinwand {
   // ----- Eingabe -----
   // e = { id, art: 'stift' oder 'finger', clientX, clientY, druck, zeit }
   runter(e) {
+    if (this.ziehen) return;  // während ein Bild gezogen wird, nichts anderes
+    // Ist ein Bild ausgewählt? Dann verschiebt jede Berührung darauf das Bild.
+    if (this.auswahl && !this.stift && this.finger.size === 0) {
+      const p = this.zuDokument(e);
+      const art = this.bildTreffer(this.auswahl, p);
+      if (art) {
+        const b = this.auswahl;
+        this.ziehen = { id: e.id, art, start: p, vorher: { x: b.x, y: b.y, b: b.b, h: b.h } };
+        return;
+      }
+      this.auswahlAufheben();  // daneben getippt: Auswahl beenden
+    }
     if (e.art === 'finger') {
       // Finger: nur scrollen und zoomen, nie während geschrieben wird
       if (this.stift) return;
       this.schwung = { x: 0, y: 0 };
-      this.finger.set(e.id, { x: e.clientX, y: e.clientY, zeit: e.zeit, vx: 0, vy: 0 });
+      this.finger.set(e.id, { x: e.clientX, y: e.clientY, zeit: e.zeit, vx: 0, vy: 0,
+                              startX: e.clientX, startY: e.clientY, startZeit: e.zeit });
       return;
     }
     // Stift: schreiben bzw. radieren
@@ -198,6 +220,10 @@ export class Leinwand {
   }
 
   bewegt(e) {
+    if (this.ziehen) {
+      if (e.id === this.ziehen.id) this.bildZiehen(this.zuDokument(e));
+      return;
+    }
     const f = this.finger.get(e.id);
     if (f) { this.fingerBewegt(e, f); return; }
     if (!this.stift || e.id !== this.stift.id) return;
@@ -236,10 +262,21 @@ export class Leinwand {
   }
 
   hoch(e) {
+    if (this.ziehen) {
+      if (e.id === this.ziehen.id) this.ziehenBeenden();
+      return;
+    }
     const f = this.finger.get(e.id);
     if (f) {
       const warAllein = this.finger.size === 1;
       this.finger.delete(e.id);
+      // Kurzer Tipp ohne Bewegung auf ein Bild: Bild auswählen
+      const weg = Math.hypot(e.clientX - f.startX, e.clientY - f.startY);
+      if (warAllein && weg < 10 && e.zeit - f.startZeit < 300) {
+        const p = this.zuDokument(e);
+        const bild = [...this.bilder].reverse().find((b) => this.bildTreffer(b, p));
+        if (bild) { this.auswaehlen(bild); return; }
+      }
       // Nachgleiten, wenn ein einzelner Finger schnell war
       if (warAllein) {
         this.schwung = { x: f.vx * 16 / this.massstab, y: f.vy * 16 / this.massstab };
@@ -302,13 +339,23 @@ export class Leinwand {
   }
 
   ausfuehren(aktion, rueckwaerts) {
-    // "neu" rückwärts = entfernen; "weg" rückwärts = wieder einfügen
-    const einfuegen = (aktion.typ === 'neu') !== rueckwaerts;
-    if (einfuegen) {
-      this.striche.push(...aktion.striche);
-      this.striche.sort((a, b) => a.id - b.id);
+    if (aktion.typ === 'aendern') {
+      // Bild verschoben oder vergrößert: alte bzw. neue Lage wiederherstellen
+      Object.assign(aktion.bild, rueckwaerts ? aktion.vorher : aktion.nachher);
+      aktion.bild.box = bildRahmen(aktion.bild);
     } else {
-      this.striche = this.striche.filter((s) => !aktion.striche.includes(s));
+      // "neu" rückwärts = entfernen; "weg" rückwärts = wieder einfügen
+      const einfuegen = (aktion.typ === 'neu') !== rueckwaerts;
+      const striche = aktion.striche || [], bilder = aktion.bilder || [];
+      if (einfuegen) {
+        this.striche.push(...striche);
+        this.striche.sort((a, b) => a.id - b.id);
+        this.bilder.push(...bilder);
+      } else {
+        this.striche = this.striche.filter((s) => !striche.includes(s));
+        this.bilder = this.bilder.filter((b) => !bilder.includes(b));
+        if (bilder.includes(this.auswahl)) this.auswahlAufheben();
+      }
     }
     this.seiten = null;
     this.scrollenUm(0, 0);
@@ -331,12 +378,93 @@ export class Leinwand {
   }
 
   leeren() {
-    if (!this.striche.length) return;
-    const alle = this.striche;
+    if (!this.striche.length && !this.bilder.length) return;
+    const striche = this.striche, bilder = this.bilder;
+    this.auswahlAufheben();
     this.striche = [];
+    this.bilder = [];
     this.scrollY = -this.obenFrei / this.massstab;
     this.zeichnen();
-    this.aktionMerken({ typ: 'weg', striche: alle });
+    this.aktionMerken({ typ: 'weg', striche, bilder });
+  }
+
+  // ----- Bilder -----
+  // Neues Bild einfügen: mittig im sichtbaren Bereich, nicht seitenfüllend
+  bildEinfuegen(id, daten, img) {
+    const verhaeltnis = img.naturalHeight / img.naturalWidth;
+    // Bildschirmfotos sind doppelt so viele Pixel wie Punkte -> durch 2
+    let b = Math.min(DOK_BREITE * 0.6, img.naturalWidth / 2, this.sichtBreite * 0.8);
+    b = Math.max(b, Math.min(200, DOK_BREITE * 0.6));
+    const h = b * verhaeltnis;
+    const x = this.scrollX + (this.sichtBreite - b) / 2;
+    const y = Math.max(0, this.scrollY) + (this.obenFrei + 20) / this.massstab;
+    const bild = { id, x, y, b, h, daten, img };
+    bild.box = bildRahmen(bild);
+    this.bilder.push(bild);
+    this.aktionMerken({ typ: 'neu', bilder: [bild] });
+    this.auswaehlen(bild);
+  }
+
+  // Gespeicherte Bilder beim Start wieder einsetzen
+  bilderSetzen(liste) {
+    this.bilder = liste.map((b) => ({ ...b, box: bildRahmen(b) }));
+    this.seiten = null;
+    this.zeichnen();
+  }
+
+  // Liegt p auf dem Bild? 'groesse' = auf dem Griff, 'schieben' = im Bild
+  bildTreffer(b, p) {
+    const g = GRIFF / this.massstab;
+    if (Math.hypot(p.x - (b.x + b.b), p.y - (b.y + b.h)) < g) return 'groesse';
+    if (p.x >= b.x && p.x <= b.x + b.b && p.y >= b.y && p.y <= b.y + b.h) return 'schieben';
+    return null;
+  }
+
+  bildZiehen(p) {
+    const z = this.ziehen, b = this.auswahl, v = z.vorher;
+    if (z.art === 'schieben') {
+      b.x = v.x + p.x - z.start.x;
+      b.y = Math.max(0, v.y + p.y - z.start.y);
+    } else {
+      // Größe ändern, Seitenverhältnis bleibt gleich
+      b.b = Math.max(MIN_BILD, v.b + p.x - z.start.x);
+      b.h = b.b * (v.h / v.b);
+    }
+    b.box = bildRahmen(b);
+    this.neuZeichnenBald();
+  }
+
+  ziehenBeenden() {
+    const z = this.ziehen, b = this.auswahl;
+    this.ziehen = null;
+    const nachher = { x: b.x, y: b.y, b: b.b, h: b.h };
+    if (JSON.stringify(nachher) !== JSON.stringify(z.vorher)) {
+      this.aktionMerken({ typ: 'aendern', bild: b, vorher: z.vorher, nachher });
+    }
+    this.zeichnen();
+  }
+
+  auswaehlen(bild) {
+    this.auswahl = bild;
+    if (this.beiAuswahl) this.beiAuswahl(true);
+    this.zeichnen();
+  }
+
+  auswahlAufheben() {
+    if (!this.auswahl) return;
+    this.auswahl = null;
+    this.ziehen = null;
+    if (this.beiAuswahl) this.beiAuswahl(false);
+    this.zeichnen();
+  }
+
+  bildLoeschen() {
+    const b = this.auswahl;
+    if (!b) return;
+    this.auswahlAufheben();
+    this.bilder = this.bilder.filter((x) => x !== b);
+    this.zeichnen();
+    this.aktionMerken({ typ: 'weg', bilder: [b] });
   }
 
   // ----- Speichern und Laden (als einfache Liste) -----
@@ -344,6 +472,11 @@ export class Leinwand {
     // Auf eine Nachkommastelle runden, damit es klein bleibt
     // b = Stiftstärke, f = Farbe, p = Punkte
     return this.striche.map((s) => ({ b: s.breite, f: s.farbe, p: s.punkte.map((z) => Math.round(z * 10) / 10) }));
+  }
+
+  // Lage der Bilder zum Speichern (die Bilddateien selbst speichert bilder.js)
+  bilderDaten() {
+    return this.bilder.map((b) => ({ id: b.id, x: b.x, y: b.y, b: b.b, h: b.h }));
   }
 
   ausDaten(daten) {
@@ -398,6 +531,12 @@ export class Leinwand {
     }
     ctx.stroke();
 
+    // Bilder (unter der Schrift)
+    for (const b of this.bilder) {
+      if (b.box.y2 < oben || b.box.y1 > unten) continue;
+      if (b.img.complete) ctx.drawImage(b.img, b.x, b.y, b.b, b.h);
+    }
+
     // Gestrichelte Linien: hier endet beim Export eine A4-Seite
     ctx.strokeStyle = this.farbe.seitenlinie;
     ctx.lineWidth = 1.5 / this.massstab;
@@ -417,11 +556,24 @@ export class Leinwand {
       this.strichZeichnen(s);
     }
     if (this.stift && this.stift.strich) this.strichZeichnen(this.stift.strich);
+
+    // Ausgewähltes Bild: Rahmen und runder Griff unten rechts
+    const a = this.auswahl;
+    if (a) {
+      ctx.strokeStyle = this.farbe.akzent;
+      ctx.lineWidth = 2 / this.massstab;
+      ctx.strokeRect(a.x, a.y, a.b, a.h);
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(a.x + a.b, a.y + a.h, 9 / this.massstab, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
   }
 
   // A4-Aufteilung (nur neu berechnen, wenn sich etwas geändert hat)
   seitenListe() {
-    if (!this.seiten) this.seiten = seitenAufteilen(this.striche);
+    if (!this.seiten) this.seiten = seitenAufteilen([...this.striche, ...this.bilder]);
     return this.seiten;
   }
 
@@ -482,6 +634,11 @@ export function kurvenStueck(pk, i) {
   }
   const ax = i === 1 ? px(0) : mx(i - 2), ay = i === 1 ? py(0) : my(i - 2);
   return { ax, ay, cx: px(i - 1), cy: py(i - 1), bx: mx(i - 1), by: my(i - 1), d: pk[i * 3 + 2] };
+}
+
+// Umgebendes Rechteck eines Bildes
+function bildRahmen(b) {
+  return { x1: b.x, y1: b.y, x2: b.x + b.b, y2: b.y + b.h };
 }
 
 // Umgebendes Rechteck eines Strichs (für schnelles Radieren und Zeichnen)
