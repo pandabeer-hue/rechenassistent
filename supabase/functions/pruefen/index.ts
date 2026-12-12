@@ -134,7 +134,8 @@ Deno.serve(async (req) => {
     const schluessel = (Deno.env.get('GEMINI_API_KEY') || '').trim().replace(/^["']+|["']+$/g, '').trim();
     if (!schluessel) return antwort({ fehler: 'GEMINI_API_KEY fehlt in den Secrets' }, 500);
 
-    // 3. Gemini fragen; bei aufgebrauchtem Kontingent das Ersatzmodell nehmen
+    // 3. Gemini fragen; bei aufgebrauchtem Kontingent (429) oder Überlastung (500/503)
+    //    das Ersatzmodell nehmen
     const modelle = [
       Deno.env.get('GEMINI_MODELL') || 'gemini-flash-latest',
       Deno.env.get('GEMINI_MODELL_ERSATZ') || 'gemini-flash-lite-latest',
@@ -144,10 +145,13 @@ Deno.serve(async (req) => {
     for (const modell of modelle) {
       r = await geminiFragen(modell, bild, schluessel);
       benutzt = modell;
-      if (r.status !== 429) break;
+      if (![429, 500, 503].includes(r.status)) break;
     }
     if (!r) return antwort({ fehler: 'Keine Antwort' }, 502);
     if (r.status === 429) return antwort({ fehler: 'kontingent' }, 429);
+    if (r.status === 500 || r.status === 503) {
+      return antwort({ fehler: 'Gemini ist gerade überlastet. Bitte in ein bis zwei Minuten noch einmal auf Prüfen tippen.' }, 503);
+    }
     if (r.status === 400 || r.status === 401 || r.status === 403) {
       const text = await r.text();
       if (/API key|API_KEY|UNAUTHENTICATED|PERMISSION_DENIED/i.test(text)) {
