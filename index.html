@@ -16,7 +16,9 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
 
-  <link rel="stylesheet" href="css/style.css">
+  <!-- KaTeX: Formeln in der Erklärung schön setzen -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css">
+  <link rel="stylesheet" href="css/style.css?v=15">
 </head>
 <body>
   <main class="papier-bereich">
@@ -81,13 +83,22 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
         Aus Dateien (Bild oder PDF)
       </button>
-      <span class="version" aria-hidden="true">Version v14</span>
+      <span class="version" aria-hidden="true">Version v15</span>
     </div>
 
     <!-- Ergebnis der Prüfung -->
     <div id="ergebnis-insel" class="insel ergebnis-insel" role="status" hidden>
       <p id="ergebnis-text" class="ergebnis-text"></p>
       <button id="btn-ergebnis-zu" class="knopf text">Ausblenden</button>
+    </div>
+
+    <!-- Erklärung in Stufen, wenn ein Kasten angetippt wird -->
+    <div id="erklaer-karte" class="insel erklaer-karte" role="dialog" aria-label="Erklärung" hidden>
+      <div id="erklaer-inhalt" class="erklaer-inhalt"></div>
+      <div class="erklaer-fuss">
+        <button id="btn-erklaer-weiter" class="knopf text erklaer-weiter">Übung zeigen</button>
+        <button id="btn-erklaer-zu" class="knopf text">Schließen</button>
+      </div>
     </div>
 
     <!-- Erscheint, wenn ein Bild ausgewählt ist -->
@@ -117,6 +128,6 @@
     </form>
   </dialog>
 
-  <script type="module" src="js/app.js?v=14"></script>
+  <script type="module" src="js/app.js?v=15"></script>
 </body>
 </html>

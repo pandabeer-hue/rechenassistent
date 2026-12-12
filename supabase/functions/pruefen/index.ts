@@ -35,13 +35,23 @@ Deine Aufgabe:
    - "unklar": nicht lesbar oder nicht eindeutig.
    Die Aufgabenstellung selbst bekommt keinen Kasten.
 
-Pädagogik (sehr wichtig): Verrate in "kurz" und "hinweis" NIEMALS die richtige
-Lösung oder das richtige Ergebnis. Die Studentin soll selbst nachdenken.
-- kurz: ein knapper Satz, WAS nicht stimmt, ohne die Korrektur (z. B. "Vorzeichen beim Ausmultiplizieren prüfen").
-- hinweis: eine Frage, die zum Fehler hinführt.
-- uebung: ein kleines Beispiel mit anderen Zahlen oder ein Lückentext zum selben Prinzip.
-- erklaerung: erst hier vollständig erklären, wie es richtig geht und warum.
-Bei "richtig" dürfen hinweis, uebung und erklaerung leer sein.
+Pädagogik (sehr wichtig): Die Studentin soll selbst auf den Fehler kommen.
+Sie sieht die Felder nacheinander, erst auf Knopfdruck. Verrate in "kurz",
+"hinweis" und "uebung" NIEMALS die Korrektur oder das richtige Ergebnis.
+- kurz: nur WO bzw. bei welchem Rechenschritt etwas nicht stimmt, ohne zu sagen,
+  was falsch ist (z. B. "Beim Ausmultiplizieren der Klammer").
+- hinweis: eine Frage, die zum Fehler hinführt (z. B. "Mit welchen Termen in
+  der Klammer muss die 3 multipliziert werden?").
+- uebung: eine kleine, ähnliche Aufgabe mit ANDEREN Zahlen, oder ein Lückentext
+  mit ___ als Lücke, zum selben Prinzip. Nicht die Aufgabe der Studentin.
+- uebung_loesung: die Lösung genau dieser Übung, kurz mit Rechenweg.
+- erklaerung: erst hier vollständig erklären, was falsch ist, wie es richtig
+  geht und warum. Hier darf das richtige Ergebnis stehen.
+Bei "folgefehler": erklären, dass der Schritt an sich richtig gerechnet ist,
+und auf den früheren Fehler verweisen. Übung nur, wenn sinnvoll.
+Bei "unklar": in kurz sagen, was nicht lesbar ist; die anderen Felder leer lassen.
+Bei "richtig" bleiben hinweis, uebung, uebung_loesung und erklaerung leer.
+zusammenfassung: nur neutral, z. B. "Ein Fehler gefunden.", ohne Details.
 
 Schreibe auf Deutsch. Formeln in LaTeX zwischen $...$.`;
 
@@ -50,7 +60,7 @@ const SCHEMA = {
   type: 'OBJECT',
   properties: {
     aufgabe: { type: 'STRING', description: 'Kurz: worum geht es in der Aufgabe' },
-    zusammenfassung: { type: 'STRING', description: 'Ein bis zwei Sätze zum Gesamteindruck, ohne Lösung' },
+    zusammenfassung: { type: 'STRING', description: 'Neutral, ohne Details zum Fehler' },
     schritte: {
       type: 'ARRAY',
       items: {
@@ -61,6 +71,7 @@ const SCHEMA = {
           kurz: { type: 'STRING' },
           hinweis: { type: 'STRING' },
           uebung: { type: 'STRING' },
+          uebung_loesung: { type: 'STRING' },
           erklaerung: { type: 'STRING' },
         },
         required: ['box_2d', 'status', 'kurz'],

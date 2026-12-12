@@ -1,10 +1,11 @@
 // Startpunkt der App: verbindet die Knöpfe mit der Schreibfläche.
 // ?v=… sorgt dafür, dass Safari nach einem Update die neue Datei lädt
-import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=14';
-import { jsPdfVorladen, pdfErstellen } from './export.js?v=14';
-import { istAngemeldet, anmelden, rechnungPruefen } from './pruefen.js?v=14';
-import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=14';
-import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=14'; // AUSPROBIEREN (Doppeltipp)
+import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=15';
+import { jsPdfVorladen, pdfErstellen } from './export.js?v=15';
+import { istAngemeldet, anmelden, rechnungPruefen } from './pruefen.js?v=15';
+import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=15';
+import { erklaerungEinrichten } from './erklaerung.js?v=15';
+import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=15'; // AUSPROBIEREN (Doppeltipp)
 
 const SPEICHER_NAME = 'rechenassistent-dokument';
 const $ = (id) => document.getElementById(id);
@@ -87,6 +88,7 @@ $('btn-leeren').addEventListener('click', () => {
     leinwand.leeren();
     leinwand.markierungenLoeschen();
     $('ergebnis-insel').hidden = true;
+    erklaerung.verstecken();
   }
 });
 
@@ -155,11 +157,25 @@ $('btn-ergebnis-zu').addEventListener('click', () => {
   leinwand.markierungenLoeschen();
 });
 
-// Tippen auf einen Kasten zeigt, was dort nicht stimmt (ohne die Lösung)
-const ART = { fehler: 'Fehler', folgefehler: 'Folgefehler', unklar: 'Nicht lesbar' };
+// Tippen auf einen Kasten öffnet die Erklärung in Stufen
+const erklaerung = erklaerungEinrichten();
 leinwand.beiMarkierung = (m) => {
-  ergebnisZeigen(`${ART[m.status] || 'Hinweis'}: ${m.kurz}${m.hinweis ? '\n\nDenkanstoß: ' + m.hinweis : ''}`);
+  $('ergebnis-insel').hidden = true;
+  erklaerung.zeigen(m);
 };
+
+// Neutrale Zusammenfassung: zählt nur, verrät nichts über die Fehler
+function zusammenfassen(schritte) {
+  const zahl = (status) => schritte.filter((s) => s.status === status).length;
+  const fehler = zahl('fehler'), folge = zahl('folgefehler'), unklar = zahl('unklar');
+  if (!schritte.length) return 'Ich konnte keine Rechenschritte erkennen.';
+  if (!fehler && !folge && !unklar) return 'Alles richtig 🎉';
+  const teile = [];
+  if (fehler) teile.push(`${fehler} Fehler`);
+  if (folge) teile.push(`${folge} Folgefehler`);
+  if (unklar) teile.push(`${unklar} unklare Stelle${unklar > 1 ? 'n' : ''}`);
+  return `${teile.join(', ')} gefunden.\nTippe mit dem Finger auf einen Kasten.`;
+}
 
 async function pruefenStarten() {
   if (!istAngemeldet()) { anmeldeDialogZeigen(); return; }
@@ -170,13 +186,12 @@ async function pruefenStarten() {
   knopf.disabled = true;
   knopf.classList.add('laeuft');
   leinwand.markierungenLoeschen();
+  erklaerung.verstecken();
   ergebnisZeigen('Gemini prüft deine Rechnung …');
   try {
     const e = await rechnungPruefen(bild.base64);
     leinwand.markierungenSetzen(e.schritte, bild.bereich);
-    const anzahl = (e.schritte || []).filter((s) => s.status !== 'richtig').length;
-    ergebnisZeigen((e.zusammenfassung || 'Fertig geprüft.') +
-      (anzahl ? `\n\n${anzahl} Stelle${anzahl > 1 ? 'n' : ''} markiert. Tippe mit dem Finger auf einen Kasten.` : ''));
+    ergebnisZeigen(zusammenfassen(e.schritte || []));
   } catch (fehler) {
     if (fehler.art === 'anmelden') { $('ergebnis-insel').hidden = true; anmeldeDialogZeigen(); }
     else ergebnisZeigen('⚠️ ' + fehler.message);
