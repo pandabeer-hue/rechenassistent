@@ -1,6 +1,6 @@
 // Export als PDF mit A4-Seiten (mit Karomuster), z. B. für GoodNotes.
-import { DOK_BREITE, KARO, kurvenStueck } from './leinwand.js?v=13';
-import { SEITEN_HOEHE } from './seiten.js?v=13';
+import { DOK_BREITE, KARO, kurvenStueck } from './leinwand.js?v=14';
+import { SEITEN_HOEHE } from './seiten.js?v=14';
 
 // Bibliothek jsPDF vom CDN (fertig gebündelte Fassung)
 const JSPDF_URL = 'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js';

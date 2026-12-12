@@ -1,5 +1,5 @@
 // Anmeldung bei Supabase und Anfrage an die Edge Function "pruefen".
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './konfig.js?v=13';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, PRUEF_FUNKTION } from './konfig.js?v=14';
 
 const SITZUNG = 'rechenassistent-sitzung';
 
@@ -78,7 +78,7 @@ export async function rechnungPruefen(bildBase64) {
 
   let r;
   try {
-    r = await fetch(`${SUPABASE_URL}/functions/v1/pruefen`, {
+    r = await fetch(`${SUPABASE_URL}/functions/v1/${PRUEF_FUNKTION}`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${t}`,
