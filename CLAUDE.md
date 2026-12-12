@@ -83,6 +83,8 @@ Nach jedem Schritt teste ich auf dem iPad.
 
 ## Offene Punkte
 
+- Empfohlene Secrets: GEMINI_MODELL = gemini-flash-lite-latest und GEMINI_DENKEN = medium. Ergebnis im Test: ganze Seite 20 s, nur Neues 6 s, eingebauter Fehler gefunden (Flash mit medium: 96 s / 52 s). Ersatzmodell ist dann automatisch Flash.
+
 - „Nur Neues prüfen“: Prüfen schickt nur Striche, die seit der letzten Prüfung dazugekommen sind (plus 200 Einheiten Zusammenhang darüber, getrennt durch eine graue gestrichelte Linie). Eingefügte Bilder außerhalb davon gehen als zweites Bild mit. „Ganze Seite prüfen“ im +-Menü prüft alles neu.
 
 - „Lösung deiner Aufgabe“ wird erst beim Antippen geholt (zweite Anfrage mit art: "loesung"), damit das Prüfen schneller ist.

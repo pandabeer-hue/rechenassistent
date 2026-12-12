@@ -4,9 +4,10 @@
 // und gibt das Ergebnis als JSON zurück. Der Gemini-Schlüssel liegt nur hier
 // (als Secret GEMINI_API_KEY), nie in der App.
 //
-// Optional als Secret: GEMINI_MODELL (Standard: gemini-flash-latest)
-// und GEMINI_MODELL_ERSATZ (Standard: gemini-flash-lite-latest), wird genutzt,
-// wenn das Tageskontingent des ersten Modells aufgebraucht ist.
+// Optional als Secret: GEMINI_MODELL (Standard: gemini-flash-latest; empfohlen:
+// gemini-flash-lite-latest, viel schneller) und GEMINI_MODELL_ERSATZ (Standard:
+// das jeweils andere), wird genutzt, wenn das erste Modell überlastet ist oder
+// sein Tageskontingent aufgebraucht ist.
 // GEMINI_DENKEN: wie lange Gemini vor der Antwort nachdenkt:
 // minimal, low (schneller, aber ungenauer), medium, high (Standard, gründlich)
 // oder aus (Gemini entscheidet selbst, wie vor dieser Einstellung).
@@ -260,10 +261,11 @@ Deno.serve(async (req) => {
 
     // 3. Gemini fragen; bei aufgebrauchtem Kontingent (429) oder Überlastung (500/503)
     //    das Ersatzmodell nehmen
-    const modelle = [
-      Deno.env.get('GEMINI_MODELL') || 'gemini-flash-latest',
-      Deno.env.get('GEMINI_MODELL_ERSATZ') || 'gemini-flash-lite-latest',
-    ];
+    const haupt = (Deno.env.get('GEMINI_MODELL') || 'gemini-flash-latest').trim();
+    // Ersatz: das jeweils andere Modell (Lite <-> Flash), außer es ist selbst eingestellt
+    const ersatz = (Deno.env.get('GEMINI_MODELL_ERSATZ') ||
+      (haupt.includes('lite') ? 'gemini-flash-latest' : 'gemini-flash-lite-latest')).trim();
+    const modelle = haupt === ersatz ? [haupt] : [haupt, ersatz];
     let r: Response | null = null;
     let benutzt = '';
     for (const modell of modelle) {
