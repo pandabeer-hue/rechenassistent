@@ -1,7 +1,7 @@
 // Startpunkt der App: verbindet die Knöpfe mit der Schreibfläche.
 // ?v=… sorgt dafür, dass Safari nach einem Update die neue Datei lädt
-import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=6';
-import { jsPdfVorladen, pdfErstellen } from './export.js?v=6';
+import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=7';
+import { jsPdfVorladen, pdfErstellen } from './export.js?v=7';
 
 const SPEICHER_NAME = 'rechenassistent-dokument';
 const $ = (id) => document.getElementById(id);

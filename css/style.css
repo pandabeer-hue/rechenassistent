@@ -45,6 +45,10 @@ body {
   display: flex;
   flex-direction: column;
   height: 100dvh;
+  /* Die Seite selbst ist fest an den Bildschirm gebunden und verrutscht nie */
+  position: fixed;
+  inset: 0;
+  width: 100%;
 }
 
 /* ===== Werkzeugleiste ===== */
@@ -57,7 +61,13 @@ body {
   border-bottom: 1px solid var(--rand);
   /* In schmalen Fenstern lässt sich die Leiste seitlich wischen */
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 0;
+  touch-action: pan-x;               /* hier nur seitlich wischen */
+  overscroll-behavior-x: contain;    /* am Ende der Leiste nicht die Seite mitziehen */
 }
 .leiste::-webkit-scrollbar { display: none; }
 
