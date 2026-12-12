@@ -1,5 +1,6 @@
 // Startpunkt der App: verbindet die Knöpfe mit der Schreibfläche.
-import { Leinwand } from './leinwand.js';
+// ?v=3 sorgt dafür, dass Safari nach einem Update die neue Datei lädt
+import { Leinwand } from './leinwand.js?v=3';
 
 const SPEICHER_NAME = 'rechenassistent-dokument';
 const $ = (id) => document.getElementById(id);

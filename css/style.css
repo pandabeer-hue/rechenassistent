@@ -88,6 +88,13 @@ body {
 
 .knopf:disabled { color: var(--text-gedaempft); opacity: 0.45; }
 
+.version {
+  align-self: center;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-gedaempft);
+}
+
 /* ===== Schreibfläche ===== */
 .papier-bereich {
   flex: 1;

@@ -36,15 +36,39 @@ export class Leinwand {
     this.groesseAnpassen();
     new ResizeObserver(() => this.groesseAnpassen()).observe(canvas);
 
-    canvas.addEventListener('pointerdown', (e) => this.runter(e));
-    canvas.addEventListener('pointermove', (e) => this.bewegt(e));
-    canvas.addEventListener('pointerup', (e) => this.hoch(e));
-    canvas.addEventListener('pointercancel', (e) => this.hoch(e));
+    // iPad: Touch-Events. Safari meldet damit jede Berührung sofort, auch
+    // leichten Pencil-Druck, und sagt, ob es der Stift oder ein Finger ist.
+    const touch = (aktion) => (e) => {
+      e.preventDefault();  // Safari soll nichts selbst deuten (Kritzeln, Zoom, Markieren)
+      for (const t of e.changedTouches) {
+        this[aktion]({
+          id: 't' + t.identifier,
+          art: t.touchType === 'stylus' ? 'stift' : 'finger',
+          clientX: t.clientX,
+          clientY: t.clientY,
+          druck: t.force > 0 ? Math.min(1, t.force) : 0.5,
+          zeit: e.timeStamp,
+        });
+      }
+    };
+    canvas.addEventListener('touchstart', touch('runter'), { passive: false });
+    canvas.addEventListener('touchmove', touch('bewegt'), { passive: false });
+    canvas.addEventListener('touchend', touch('hoch'), { passive: false });
+    canvas.addEventListener('touchcancel', touch('hoch'), { passive: false });
 
-    // Wichtig fürs iPad: Safari soll Berührungen hier NICHT selbst deuten
-    // (sonst schnappt "Kritzeln"/Markieren kurze Pencil-Striche weg).
-    for (const art of ['touchstart', 'touchmove', 'touchend']) {
-      canvas.addEventListener(art, (e) => e.preventDefault(), { passive: false });
+    // Computer: Maus schreibt wie ein Stift (nur zum Testen)
+    const maus = (aktion) => (e) => {
+      if (e.pointerType !== 'mouse') return;      // Finger und Stift laufen über Touch-Events
+      if (aktion === 'runter' && e.button !== 0) return;
+      this[aktion]({ id: 'maus', art: 'stift', clientX: e.clientX, clientY: e.clientY, druck: 0.5, zeit: e.timeStamp });
+    };
+    canvas.addEventListener('pointerdown', maus('runter'));
+    canvas.addEventListener('pointermove', maus('bewegt'));
+    canvas.addEventListener('pointerup', maus('hoch'));
+
+    // Safari-eigene Zoom-Gesten abschalten, wir zoomen selbst
+    for (const art of ['gesturestart', 'gesturechange', 'gestureend']) {
+      document.addEventListener(art, (e) => e.preventDefault(), { passive: false });
     }
     // Mausrad/Trackpad (zum Testen am Computer): scrollen, mit Strg zoomen
     canvas.addEventListener('wheel', (e) => {
@@ -124,51 +148,46 @@ export class Leinwand {
   }
 
   // ----- Eingabe -----
+  // e = { id, art: 'stift' oder 'finger', clientX, clientY, druck, zeit }
   runter(e) {
-    if (e.pointerType === 'touch') {
+    if (e.art === 'finger') {
       // Finger: nur scrollen und zoomen, nie während geschrieben wird
       if (this.stift) return;
       this.schwung = { x: 0, y: 0 };
-      this.finger.set(e.pointerId, { x: e.clientX, y: e.clientY, zeit: e.timeStamp, vx: 0, vy: 0 });
+      this.finger.set(e.id, { x: e.clientX, y: e.clientY, zeit: e.zeit, vx: 0, vy: 0 });
       return;
     }
-    // Stift (oder Maus): schreiben bzw. radieren
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // Stift: schreiben bzw. radieren
     if (this.stift) this.abschliessen();  // falls ein Strich nicht sauber beendet wurde
     this.finger.clear();   // Handballen-Scrollen sofort beenden
     this.schwung = { x: 0, y: 0 };
-    try { this.canvas.setPointerCapture(e.pointerId); } catch (_) { /* egal */ }
     const p = this.zuDokument(e);
 
     if (this.werkzeug === 'radierer') {
-      this.stift = { id: e.pointerId, geloescht: [] };
+      this.stift = { id: e.id, geloescht: [] };
       this.radieren(p);
     } else {
-      const strich = { id: this.naechsteId++, punkte: [p.x, p.y, druck(e)] };
-      this.stift = { id: e.pointerId, strich };
+      const strich = { id: this.naechsteId++, punkte: [p.x, p.y, e.druck] };
+      this.stift = { id: e.id, strich };
       this.punktZeichnen(strich, 0);
     }
   }
 
   bewegt(e) {
-    const f = this.finger.get(e.pointerId);
+    const f = this.finger.get(e.id);
     if (f) { this.fingerBewegt(e, f); return; }
-    if (!this.stift || e.pointerId !== this.stift.id) return;
+    if (!this.stift || e.id !== this.stift.id) return;
 
-    // Zwischenpunkte nutzen, falls der Browser sie liefert (glattere Linien)
-    const ereignisse = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-    for (const ev of (ereignisse.length ? ereignisse : [e])) {
-      const p = this.zuDokument(ev);
-      if (this.stift.strich) {
-        const pk = this.stift.strich.punkte;
-        // Winzige Bewegungen überspringen
-        const dx = p.x - pk[pk.length - 3], dy = p.y - pk[pk.length - 2];
-        if (dx * dx + dy * dy < 0.25 / (this.zoom * this.zoom)) continue;
-        pk.push(p.x, p.y, druck(ev));
-        this.punktZeichnen(this.stift.strich, pk.length / 3 - 1);
-      } else {
-        this.radieren(p);
-      }
+    const p = this.zuDokument(e);
+    if (this.stift.strich) {
+      const pk = this.stift.strich.punkte;
+      // Winzige Bewegungen überspringen
+      const dx = p.x - pk[pk.length - 3], dy = p.y - pk[pk.length - 2];
+      if (dx * dx + dy * dy < 0.25 / (this.zoom * this.zoom)) return;
+      pk.push(p.x, p.y, e.druck);
+      this.punktZeichnen(this.stift.strich, pk.length / 3 - 1);
+    } else {
+      this.radieren(p);
     }
   }
 
@@ -186,17 +205,17 @@ export class Leinwand {
     }
     // Ein Finger: verschieben
     const dx = f.x - e.clientX, dy = f.y - e.clientY;
-    const dt = Math.max(1, e.timeStamp - f.zeit);
+    const dt = Math.max(1, e.zeit - f.zeit);
     f.vx = dx / dt; f.vy = dy / dt;  // Pixel pro Millisekunde
-    f.x = e.clientX; f.y = e.clientY; f.zeit = e.timeStamp;
+    f.x = e.clientX; f.y = e.clientY; f.zeit = e.zeit;
     this.scrollenUm(dx / this.massstab, dy / this.massstab);
   }
 
   hoch(e) {
-    const f = this.finger.get(e.pointerId);
+    const f = this.finger.get(e.id);
     if (f) {
       const warAllein = this.finger.size === 1;
-      this.finger.delete(e.pointerId);
+      this.finger.delete(e.id);
       // Nachgleiten, wenn ein einzelner Finger schnell war
       if (warAllein) {
         this.schwung = { x: f.vx * 16 / this.massstab, y: f.vy * 16 / this.massstab };
@@ -204,7 +223,7 @@ export class Leinwand {
       }
       return;
     }
-    if (this.stift && e.pointerId === this.stift.id) this.abschliessen();
+    if (this.stift && e.id === this.stift.id) this.abschliessen();
   }
 
   // Laufenden Strich bzw. Radiervorgang fertig machen
@@ -357,7 +376,7 @@ export class Leinwand {
     if (!transformIstGesetzt) this.transformSetzen();
     const x = pk[i * 3], y = pk[i * 3 + 1], d = pk[i * 3 + 2];
     const vx = i > 0 ? pk[i * 3 - 3] : x, vy = i > 0 ? pk[i * 3 - 2] : y;
-    const breite = STIFT_BREITE * (0.6 + d * 0.8);
+    const breite = STIFT_BREITE * (0.8 + d * 0.4);  // auch leichter Druck gibt eine gut sichtbare Linie
     if (i === 0) {
       // Erster Punkt als kleiner gefüllter Kreis (sonst fehlen i-Punkte)
       ctx.fillStyle = this.farbe.tinte;
@@ -374,11 +393,6 @@ export class Leinwand {
     ctx.lineTo(x, y);
     ctx.stroke();
   }
-}
-
-// Druck des Stifts (0 bis 1). Maus/unbekannt: mittlerer Wert.
-function druck(e) {
-  return e.pointerType === 'pen' && e.pressure > 0 ? e.pressure : 0.5;
 }
 
 // Umgebendes Rechteck eines Strichs (für schnelles Radieren und Zeichnen)
