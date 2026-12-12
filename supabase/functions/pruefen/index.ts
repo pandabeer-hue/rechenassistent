@@ -78,11 +78,21 @@ function antwort(daten: unknown, status = 200) {
 }
 
 async function geminiFragen(modell: string, bild: string, schluessel: string) {
-  // Schlüssel klassisch als ?key= übergeben (funktioniert mit allen Schlüssel-Arten)
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent?key=${encodeURIComponent(schluessel)}`;
+  // Erst wie von Google empfohlen im Header (nötig für neue „AQ.“-Schlüssel),
+  // bei 401 noch einmal klassisch als ?key=
+  const r = await geminiSenden(modell, bild, schluessel, 'header');
+  if (r.status !== 401) return r;
+  return geminiSenden(modell, bild, schluessel, 'url');
+}
+
+function geminiSenden(modell: string, bild: string, schluessel: string, art: 'header' | 'url') {
+  let url = `https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`;
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (art === 'header') headers['x-goog-api-key'] = schluessel;
+  else url += `?key=${encodeURIComponent(schluessel)}`;
   return fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers,
     body: JSON.stringify({
       system_instruction: { parts: [{ text: ANWEISUNG }] },
       contents: [{
