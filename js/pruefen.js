@@ -1,5 +1,5 @@
 // Anmeldung bei Supabase und Anfrage an die Edge Function "pruefen".
-import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, PRUEF_FUNKTION } from './konfig.js?v=21';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, PRUEF_FUNKTION } from './konfig.js?v=22';
 
 const SITZUNG = 'rechenassistent-sitzung';
 
@@ -75,7 +75,8 @@ function fehler(art, text) {
 // art: 'pruefen' (Kästen und Erklärungen) oder 'loesung' (Lösung der ganzen Aufgabe)
 // kontext: zweites Bild mit der Aufgabenstellung (oder null)
 // nurNeu: im Bild ist nur der Teil unter der grauen Linie neu
-export async function rechnungPruefen(bildBase64, art = 'pruefen', kontext = null, nurNeu = false) {
+// stelle: bei 'loesung' die angetippte Markierung ({ box_2d, status, kurz })
+export async function rechnungPruefen(bildBase64, art = 'pruefen', kontext = null, nurNeu = false, stelle = null) {
   const t = await token();
   if (!t) throw fehler('anmelden', 'Bitte zuerst anmelden.');
 
@@ -88,7 +89,7 @@ export async function rechnungPruefen(bildBase64, art = 'pruefen', kontext = nul
         apikey: SUPABASE_PUBLISHABLE_KEY,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ bild: bildBase64, art, kontext, nurNeu }),
+      body: JSON.stringify({ bild: bildBase64, art, kontext, nurNeu, stelle }),
     });
   } catch {
     throw fehler('netz', 'Keine Verbindung. Ist das iPad online? (Supabase-Projekt evtl. pausiert)');

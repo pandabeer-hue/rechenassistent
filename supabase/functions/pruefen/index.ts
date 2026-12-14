@@ -98,9 +98,13 @@ const ANWEISUNG_LOESUNG = `Du bist ein geduldiger Tutor für Studierende der Ele
 eingefügte Bilder sind die Aufgabenstellung, die Handschrift ist der
 Lösungsweg der Studentin.
 
-Schreibe die vollständige, richtige Lösung der (Teil-)Aufgabe, an der die
-Studentin gerade arbeitet, möglichst auf ihrem eigenen Lösungsweg. Bei
-mehreren Teilaufgaben nur die, die sie bearbeitet hat.
+Die Studentin hat an einer markierten Stelle einen Fehler gemacht (die Stelle
+wird dir unten genannt). Zeige NICHT die Lösung der ganzen Aufgabe, sondern:
+1. die richtige Rechnung genau für diese Stelle (also den korrigierten Schritt),
+   auf ihrem eigenen Lösungsweg,
+2. dann nur noch 1 bis 2 Schritte weiter, so wie es danach richtig weitergeht.
+Danach aufhören, auch wenn die Aufgabe noch nicht fertig ist. Kein Endergebnis
+der ganzen Aufgabe verraten, außer es kommt in diesen 1–2 Schritten ohnehin vor.
 
 Antworte in "loesung" als Liste von Bausteinen (Feld "art"):
 - "schritt": ein nummerierter Rechenschritt: Formel in "formel", kurze
@@ -108,8 +112,8 @@ Antworte in "loesung" als Liste von Bausteinen (Feld "art"):
 - "text": ein kurzer Satz in "text".
 - "formel": eine abgesetzte Formel in "formel", optional Beschriftung in "text".
 - "merke": eine wichtige Regel: "text", optional "formel".
-Meist nur "schritt"-Bausteine, am Ende das Ergebnis als "formel" mit
-\\gruen{...} hervorgehoben. Übersichtlich, keine langen Sätze.
+Meist nur "schritt"-Bausteine (insgesamt 2–4). Hebe im korrigierten Schritt
+das, was vorher falsch war, mit \\gruen{...} hervor. Übersichtlich, keine langen Sätze.
 
 ${FORMELN}
 Schreibe auf Deutsch.`;
@@ -175,6 +179,7 @@ type Optionen = {
   art: string;              // 'pruefen' (Kästen und Erklärungen) oder 'loesung' (nur die Lösung)
   kontext: string | null;   // zweites Bild: Aufgabenstellung
   nurNeu: boolean;          // nur der Teil unter der grauen Linie ist neu
+  stelle: string;           // bei 'loesung': welche markierte Stelle gemeint ist
 };
 
 // Hinweis an Gemini, wenn nur die neuen Zeilen geprüft werden sollen
@@ -209,7 +214,9 @@ function geminiSenden(modell: string, bild: string, schluessel: string, weg: 'he
   // Erstes Bild: die Rechnung; zweites Bild (optional): die Aufgabenstellung
   const teile: unknown[] = [{ inline_data: { mime_type: 'image/jpeg', data: bild } }];
   if (o.kontext) teile.push({ inline_data: { mime_type: 'image/jpeg', data: o.kontext } });
-  let auftrag = nurLoesung ? 'Bitte schreibe die Lösung dieser Aufgabe.' : 'Bitte prüfe diese Rechnung.';
+  let auftrag = nurLoesung
+    ? 'Bitte zeige die richtige Rechnung für diese Stelle und 1–2 Schritte weiter.\n\nDie markierte Stelle: ' + o.stelle
+    : 'Bitte prüfe diese Rechnung.';
   if (!nurLoesung && o.nurNeu) auftrag += '\n\n' + NUR_NEU;
   if (o.kontext) auftrag += '\n\n' + ZWEITES_BILD;
   teile.push({ text: auftrag });
@@ -251,12 +258,19 @@ Deno.serve(async (req) => {
     if (!pruefung.ok) return antwort({ fehler: 'nicht_angemeldet' }, 401);
 
     // 2. Bild aus der Anfrage (JPEG als Base64-Text)
-    const { bild, art, kontext, nurNeu } = await req.json();
+    const { bild, art, kontext, nurNeu, stelle } = await req.json();
     const optionen: Optionen = {
       art: art === 'loesung' ? 'loesung' : 'pruefen',
       kontext: typeof kontext === 'string' && kontext ? kontext : null,
       nurNeu: nurNeu === true,
+      stelle: '',
     };
+    // Welche Stelle bei der Lösung gemeint ist (Kasten im Bild und kurze Beschreibung)
+    if (stelle && typeof stelle === 'object') {
+      const box = Array.isArray(stelle.box_2d) ? stelle.box_2d.slice(0, 4).map(Number).join(', ') : '';
+      optionen.stelle = `Kasten box_2d = [${box}] im ersten Bild (0 bis 1000). ` +
+        `Art: ${String(stelle.status || '').slice(0, 20)}. Was dort nicht stimmt: ${String(stelle.kurz || '').slice(0, 300)}`;
+    }
     if (typeof bild !== 'string' || bild.length < 100) {
       return antwort({ fehler: 'Kein Bild erhalten' }, 400);
     }

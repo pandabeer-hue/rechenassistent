@@ -138,8 +138,8 @@ function bausteineBauen(bausteine) {
 const ART = { fehler: 'Fehler', folgefehler: 'Folgefehler', unklar: 'Nicht lesbar' };
 
 // Die Stufen, die es für diese Markierung gibt (leere werden übersprungen).
-// loesungHolen = Funktion, die die Lösung der eigenen Aufgabe erst bei Bedarf
-// von Gemini holt (ganz zum Schluss, kostet eine Anfrage)
+// loesungHolen = Funktion, die die Lösung dieser Stelle (plus 1–2 Schritte)
+// erst bei Bedarf von Gemini holt (ganz zum Schluss, kostet eine Anfrage)
 function stufenVon(m, loesungHolen) {
   const mitLoesung = m.status === 'fehler' || m.status === 'folgefehler';
   return [
@@ -147,7 +147,7 @@ function stufenVon(m, loesungHolen) {
     { titel: 'Übung', inhalt: alsBausteine(m.uebung), knopf: 'Übung zeigen', klasse: 'uebung' },
     { titel: 'Lösung der Übung', inhalt: alsBausteine(m.uebung_loesung), knopf: 'Lösung der Übung zeigen', klasse: 'loesung' },
     { titel: 'Erklärung', inhalt: alsBausteine(m.erklaerung), knopf: 'Ganze Erklärung zeigen', klasse: 'erklaerung' },
-    { titel: 'Lösung deiner Aufgabe', laden: mitLoesung ? loesungHolen : null, knopf: 'Lösung deiner Aufgabe zeigen', klasse: 'eigene' },
+    { titel: 'Lösung dieser Stelle (und 1–2 Schritte weiter)', laden: mitLoesung ? loesungHolen : null, knopf: 'Lösung dieser Stelle zeigen', klasse: 'eigene' },
   ].filter((s) => s.laden || s.inhalt?.length);
 }
 
@@ -195,7 +195,7 @@ export function erklaerungEinrichten(beimSchliessen) {
       teil.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } catch (f) {
       if (aktuell === fuer) {
-        const teil = abschnitt('Lösung deiner Aufgabe', [{ art: 'text', text: '⚠️ ' + f.message }], s.klasse);
+        const teil = abschnitt(s.titel, [{ art: 'text', text: '⚠️ ' + f.message }], s.klasse);
         teil.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     } finally {

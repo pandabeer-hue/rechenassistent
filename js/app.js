@@ -1,11 +1,11 @@
 // Startpunkt der App: verbindet die Knöpfe mit der Schreibfläche.
 // ?v=… sorgt dafür, dass Safari nach einem Update die neue Datei lädt
-import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=21';
-import { jsPdfVorladen, pdfErstellen } from './export.js?v=21';
-import { istAngemeldet, anmelden, rechnungPruefen } from './pruefen.js?v=21';
-import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=21';
-import { erklaerungEinrichten } from './erklaerung.js?v=21';
-import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=21'; // AUSPROBIEREN (Doppeltipp)
+import { Leinwand, STIFT_STAERKEN } from './leinwand.js?v=22';
+import { jsPdfVorladen, pdfErstellen } from './export.js?v=22';
+import { istAngemeldet, anmelden, rechnungPruefen } from './pruefen.js?v=22';
+import { bildVorbereiten, ausZwischenablage, ausDatei, bildSpeichern, bilderLaden, neueBildId } from './bilder.js?v=22';
+import { erklaerungEinrichten } from './erklaerung.js?v=22';
+import { doppeltippEinrichten, hinweisZeigen } from './doppeltipp.js?v=22'; // AUSPROBIEREN (Doppeltipp)
 
 const SPEICHER_NAME = 'rechenassistent-dokument';
 const $ = (id) => document.getElementById(id);
@@ -160,19 +160,25 @@ $('btn-ergebnis-zu').addEventListener('click', () => {
 // Tippen auf einen Kasten öffnet die Erklärung in Stufen
 // Beim Schließen der Karte die Hervorhebung des Kastens wegnehmen
 const erklaerung = erklaerungEinrichten(() => leinwand.markierungAktivieren(null));
-// Lösung der ganzen Aufgabe: erst beim Antippen holen, dann merken
-let loesungAnfrage = null;   // laufende oder fertige Anfrage
-function loesungHolen() {
-  // Für die Lösung braucht Gemini die ganze Seite, nicht nur das Neue
-  loesungAnfrage ??= rechnungPruefen(leinwand.bildFuerPruefung(false).base64, 'loesung')
-    .then((e) => e.loesung || [])
-    .catch((f) => { loesungAnfrage = null; throw f; });   // beim nächsten Tippen neu versuchen
-  return loesungAnfrage;
+// Lösung der markierten Stelle (plus 1–2 Schritte weiter): erst beim Antippen
+// holen, dann pro Kasten merken. Gemini bekommt dasselbe Bild wie beim Prüfen.
+// Jede Markierung merkt sich ihre Prüfung ({ base64, kontext, nurNeu }) in m.pruefung
+let loesungen = new Map();          // Markierung -> laufende oder fertige Anfrage
+function loesungHolen(m) {
+  if (!loesungen.has(m)) {
+    const p = m.pruefung;
+    const anfrage = rechnungPruefen(p.base64, 'loesung', p.kontext, p.nurNeu,
+      { box_2d: m.box_2d, status: m.status, kurz: m.kurz })
+      .then((e) => e.loesung || [])
+      .catch((f) => { loesungen.delete(m); throw f; });   // beim nächsten Tippen neu versuchen
+    loesungen.set(m, anfrage);
+  }
+  return loesungen.get(m);
 }
 leinwand.beiMarkierung = (m) => {
   $('ergebnis-insel').hidden = true;
   leinwand.markierungAktivieren(m);
-  erklaerung.zeigen(m, loesungHolen);
+  erklaerung.zeigen(m, () => loesungHolen(m));
 };
 // Schreibt man an einer markierten Stelle, verschwindet der Kasten (und seine Karte)
 leinwand.beiMarkierungWeg = (weg) => {
@@ -212,9 +218,11 @@ async function pruefenStarten(ganz = false) {
   const start = performance.now();
   try {
     const e = await rechnungPruefen(bild.base64, 'pruefen', bild.kontext, nurNeu);
-    loesungAnfrage = null;
+    if (!nurNeu) loesungen = new Map();
     const sekunden = Math.round((performance.now() - start) / 1000);
     const neue = leinwand.markierungenSetzen(e.schritte, bild.bereich, nurNeu, bild.grenze);
+    const pruefung = { base64: bild.base64, kontext: bild.kontext, nurNeu };
+    for (const m of neue) m.pruefung = pruefung;
     leinwand.alsGeprueftMerken(bild.striche);
     ergebnisZeigen(zusammenfassen(neue) + `\n(${nurNeu ? 'nur Neues ' : ''}geprüft in ${sekunden} s)`);
   } catch (fehler) {
