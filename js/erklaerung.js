@@ -28,9 +28,26 @@ function katexHolen() {
 // Gemini schreibt Formeln nicht immer gleich: hier vereinheitlichen
 function aufraeumen(text) {
   return String(text || '')
+    // Kaputte Rückstriche reparieren: im JSON wird aus "\blau" sonst ein
+    // Steuerzeichen + "lau" (\b, \f, \t, \r, \n sind dort Sonderzeichen)
+    .replace(/\u0008/g, '\\b')
+    .replace(/\u000C/g, '\\f')
+    .replace(/\t(?=[a-zA-Z])/g, '\\t')
+    .replace(/\r(?=[a-zA-Z])/g, '\\r')
+    .replace(/\n(?=(eq|abla|u|ot|leq|geq|eg|i|mid|exists|subseteq|ewline)(?![a-zA-Z]))/g, '\\n')
     .replace(/\\\\(?=[a-zA-Z{}_])/g, '\\')     // doppelte Backslashes vor Befehlen
     .replace(/\\\[([\s\S]*?)\\\]/g, '$$$$$1$$$$') // \[ … \]  ->  $$ … $$
     .replace(/\\\(([\s\S]*?)\\\)/g, '$$$1$$');    // \( … \)  ->  $ … $
+}
+
+// Für normalen Text: Formel-Befehle, die ohne $…$ dastehen (z. B. \gruen{1}),
+// in $…$ einpacken, damit sie als Formel gesetzt werden
+const NACKTER_BEFEHL = /\\[a-zA-Z]+(?:\s*\{(?:[^{}]|\{[^{}]*\})*\})*/g;
+function textAufraeumen(text) {
+  return aufraeumen(text)
+    .split(/(\$\$[\s\S]*?\$\$|\$[^$]*\$)/)   // Teile in $…$ bleiben, wie sie sind
+    .map((teil, i) => (i % 2 ? teil : teil.replace(NACKTER_BEFEHL, (b) => `$${b}$`)))
+    .join('');
 }
 
 // Formel-Text ohne $-Zeichen drumherum
@@ -63,7 +80,7 @@ async function formelnSetzen(element) {
 function el(tag, klasse, text) {
   const e = document.createElement(tag);
   if (klasse) e.className = klasse;
-  if (text) e.textContent = aufraeumen(text);   // textContent: kein HTML von außen
+  if (text) e.textContent = textAufraeumen(text);   // textContent: kein HTML von außen
   return e;
 }
 function formelEl(latex) {

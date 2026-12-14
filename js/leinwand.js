@@ -5,7 +5,7 @@
 // Ein Strich ist { id, punkte: [x, y, druck, x, y, druck, ...] }.
 // Ein Bild ist { id, x, y, b (Breite), h (Höhe), daten (Bilddatei als Text), img }.
 
-import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=20';
+import { DOK_BREITE, SEITEN_HOEHE, seitenAufteilen } from './seiten.js?v=21';
 export { DOK_BREITE };
 export const KARO = 25;              // Kästchengröße des Karopapiers
 // Die drei Stiftstärken (Grundbreite in Dokument-Einheiten)

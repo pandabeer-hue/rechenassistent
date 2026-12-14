@@ -27,7 +27,13 @@ const FORMELN = `Formeln:
   (z. B. den Vorfaktor), \\gruen{...} für richtige Ergebnisse, \\rot{...} für
   das Falsche, \\orange{...} für eine zweite wichtige Stelle. Sparsam einsetzen.
 - \\luecke ist ein Kästchen für eine Lücke in einer Übung.
-- Matrizen mit \\begin{pmatrix} ... \\end{pmatrix}.`;
+- Matrizen mit \\begin{pmatrix} ... \\end{pmatrix}.
+- Jeder LaTeX-Befehl beginnt mit einem Rückstrich, der im JSON korrekt
+  maskiert sein muss (sonst wird z. B. aus \\blau ein Steuerzeichen).
+- Auch \\gruen, \\blau usw. im Fließtext nur innerhalb von $...$.
+- Ein "schritt" enthält genau eine Formel in "formel" und höchstens einen
+  kurzen Satz in "text". Rechnungen gehören in "formel", nie in "text".
+  Lieber mehrere kurze Schritte als ein langer.`;
 
 const ANWEISUNG = `Du bist ein geduldiger Tutor für Studierende der Elektrotechnik
 (Lineare Algebra, Analysis, Physik). Du bekommst ein Bild einer handschriftlichen
